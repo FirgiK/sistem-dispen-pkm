@@ -93,7 +93,6 @@ export default function DashboardPage() {
     isSupabaseConfigured: isAuthEnabled,
     user,
     profile,
-    roles,
     permissions,
     hasPermission,
     isLoading: isAuthLoading,
@@ -102,15 +101,23 @@ export default function DashboardPage() {
     signOut,
   } = useAuthSession();
 
-  const canReadDispensasi = !isAuthEnabled || hasPermission('dispensasi:read');
-  const canDecideDispensasi = !isAuthEnabled || hasPermission('dispensasi:decide');
-  const canReadPeta = !isAuthEnabled || hasPermission('peta:read');
+  // Di production, auth tidak boleh pernah di-bypass meski env kosong
+  const allowDevBypass = import.meta.env.DEV && !isAuthEnabled;
+  const isAuthorized =
+    allowDevBypass ||
+    (isAuthEnabled && Boolean(user && profile?.isActive && permissions.size > 0));
+
+  const canReadDispensasi = allowDevBypass || (isAuthEnabled && hasPermission('dispensasi:read'));
+  const canDecideDispensasi = allowDevBypass || (isAuthEnabled && hasPermission('dispensasi:decide'));
+  const canReadPeta = allowDevBypass || (isAuthEnabled && hasPermission('peta:read'));
 
   const [mainTab, setMainTab] = useState<MainTab>('grafik');
   const [activeNav, setActiveNav] = useState<SideMenuSection>('dashboard');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [visibleDispensasiCount, setVisibleDispensasiCount] = useState(PAGE_SIZE);
+
+  const shouldFetchData = !isAuthLoading && isAuthorized;
 
   const {
     items,
@@ -125,12 +132,12 @@ export default function DashboardPage() {
     triggerSync,
     giveDecision,
     removeDispensasi,
-  } = useDispensasiList();
+  } = useDispensasiList(shouldFetchData && canReadDispensasi);
 
   const {
     items: sigapReports,
     isConfigured: isSigapConfigured,
-  } = useSigapBencanaList();
+  } = useSigapBencanaList(shouldFetchData);
 
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterJenis, setFilterJenis] = useState<string>('all');
@@ -140,6 +147,7 @@ export default function DashboardPage() {
   const [isApproving, setIsApproving] = useState(false);
   const [deletingItem, setDeletingItem] = useState<MergedDispensasiItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [lampiranErrorId, setLampiranErrorId] = useState<string | null>(null);
 
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
 
@@ -339,19 +347,29 @@ export default function DashboardPage() {
         <div className="rounded border border-slate-200 bg-white p-2.5">
           <span className="text-slate-500 block mb-1">Bukti / Lampiran</span>
           {item.lampiranUrl ? (
-            <button
-              type="button"
-              onClick={async () => {
-                const url = await getLampiranSignedUrl(item.lampiranUrl!);
-                if (url) {
-                  window.open(url, '_blank', 'noopener,noreferrer');
-                }
-              }}
-              className="cursor-pointer inline-flex items-center gap-1.5 rounded border border-slate-300 bg-slate-50 px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-100"
-            >
-              <span>Lihat Berkas Lampiran</span>
-              <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
-            </button>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  setLampiranErrorId(null);
+                  const url = await getLampiranSignedUrl(item.lampiranUrl!);
+                  if (url) {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                  } else {
+                    setLampiranErrorId(item.id);
+                  }
+                }}
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded border border-slate-300 bg-slate-50 px-2.5 py-1 font-medium text-slate-800 hover:bg-slate-100"
+              >
+                <span>Lihat Berkas Lampiran</span>
+                <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+              </button>
+              {lampiranErrorId === item.id && (
+                <p className="text-[11px] text-red-700">
+                  Lampiran tidak dapat dibuka atau tautan tidak valid.
+                </p>
+              )}
+            </div>
           ) : (
             <span className="text-slate-400">Tidak ada lampiran bukti</span>
           )}
@@ -392,6 +410,15 @@ export default function DashboardPage() {
           <span className="font-medium">Memeriksa sesi login...</span>
         </div>
       </div>
+    );
+  }
+
+  if (import.meta.env.PROD && !isAuthEnabled) {
+    return (
+      <LoginPage
+        onSignIn={signIn}
+        authError="Konfigurasi server autentikasi belum aktif. Hubungi Administrator IT."
+      />
     );
   }
 
@@ -480,7 +507,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={signOut}
-                title={`Keluar (${roles.join(', ')})`}
+                title="Keluar dari Dashboard"
                 className="cursor-pointer inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 sm:px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />

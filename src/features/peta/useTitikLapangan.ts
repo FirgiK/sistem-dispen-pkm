@@ -1,18 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase, isSupabaseConfigured } from '../../lib/supabase';
-import { DUMMY_TITIK_LAPANGAN } from '../../config/peta-dummy';
 import type { TitikLapangan } from '../../types/peta';
 
 export function useTitikLapangan() {
   const [points, setPoints] = useState<TitikLapangan[]>([]);
-  const [isDummyMode, setIsDummyMode] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchPoints = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
-      setPoints(DUMMY_TITIK_LAPANGAN);
-      setIsDummyMode(true);
+      setPoints([]);
       setIsLoading(false);
       setError(null);
       return;
@@ -31,22 +28,10 @@ export function useTitikLapangan() {
         throw new Error(queryError.message);
       }
 
-      const rows = (data as TitikLapangan[]) || [];
-      if (rows.length === 0) {
-        setPoints(DUMMY_TITIK_LAPANGAN);
-        setIsDummyMode(true);
-      } else {
-        setPoints(rows);
-        setIsDummyMode(false);
-      }
-    } catch (err) {
-      setPoints(DUMMY_TITIK_LAPANGAN);
-      setIsDummyMode(true);
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Gagal mengambil data titik lapangan dari Supabase'
-      );
+      setPoints((data as TitikLapangan[]) || []);
+    } catch {
+      setPoints([]);
+      setError('Gagal mengambil data titik lapangan dari Supabase.');
     } finally {
       setIsLoading(false);
     }
@@ -58,7 +43,6 @@ export function useTitikLapangan() {
 
   return {
     points,
-    isDummyMode,
     isSupabaseConfigured,
     isLoading,
     error,

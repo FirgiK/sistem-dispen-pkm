@@ -10,9 +10,9 @@ import { getPendingDispensasiDrafts } from '../../lib/offline-storage';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import type { DispensasiStatus } from '../../types/dispensasi';
 
-export function useDispensasiList() {
+export function useDispensasiList(enabled = true) {
   const [items, setItems] = useState<MergedDispensasiItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
@@ -29,6 +29,10 @@ export function useDispensasiList() {
   }, []);
 
   const fetchList = useCallback(async () => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     setError(null);
     try {
@@ -38,17 +42,15 @@ export function useDispensasiList() {
       if (isSupabaseConfigured && navigator.onLine) {
         setLastSyncTime(new Date());
       }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Gagal memuat daftar pengajuan',
-      );
+    } catch {
+      setError('Gagal memuat daftar pengajuan. Periksa koneksi internet Anda.');
     } finally {
       setIsLoading(false);
     }
-  }, [checkPendingDrafts]);
+  }, [checkPendingDrafts, enabled]);
 
   const triggerSync = useCallback(async () => {
-    if (!isSupabaseConfigured || !navigator.onLine) return;
+    if (!enabled || !isSupabaseConfigured || !navigator.onLine) return;
     setIsSyncing(true);
     try {
       await syncPendingDrafts();
@@ -57,7 +59,7 @@ export function useDispensasiList() {
     } finally {
       setIsSyncing(false);
     }
-  }, [fetchList]);
+  }, [enabled, fetchList]);
 
   const giveDecision = useCallback(
     async (

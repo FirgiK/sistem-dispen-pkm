@@ -48,7 +48,11 @@ async function getDB(): Promise<IDBPDatabase<DashboardDB>> {
 }
 
 export function generateLocalId(prefix: 'disp' = 'disp'): string {
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+  const randomPart =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+  return `${prefix}-${randomPart}`;
 }
 
 // ─── Dispensasi Operations ──────────────────────────────────

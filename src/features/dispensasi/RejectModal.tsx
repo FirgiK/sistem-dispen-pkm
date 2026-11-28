@@ -26,6 +26,10 @@ export default function RejectModal({
       setError("Alasan penolakan WAJIB diisi sesuai aturan alur dispensasi.");
       return;
     }
+    if (trimmed.length > 500) {
+      setError("Alasan penolakan maksimal 500 karakter.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError("");
@@ -33,8 +37,8 @@ export default function RejectModal({
       await onConfirm(trimmed);
       setReason("");
       onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal menolak pengajuan");
+    } catch {
+      setError("Gagal menolak pengajuan. Silakan coba lagi.");
     } finally {
       setIsSubmitting(false);
     }

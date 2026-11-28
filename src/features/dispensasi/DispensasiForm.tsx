@@ -96,9 +96,7 @@ export default function DispensasiForm({ onSubmitted }: DispensasiFormProps) {
     const allowedMimeTypes = ["image/jpeg", "image/png", "application/pdf"];
 
     const isValidExtension = extension && allowedExtensions.includes(extension);
-    const isValidMime =
-      allowedMimeTypes.includes(file.type) ||
-      (file.type === "" && isValidExtension);
+    const isValidMime = allowedMimeTypes.includes(file.type);
 
     if (!isValidExtension || !isValidMime) {
       setSelectedFile(null);
@@ -130,16 +128,47 @@ export default function DispensasiForm({ onSubmitted }: DispensasiFormProps) {
       return;
     }
 
-    // 3. Foto (JPG, PNG): Kompres Otomatis di Browser
+    // 3. Foto (JPG, PNG): Batas mentah 10 MB, lalu kompres otomatis di browser (hasil <= 5 MB)
+    const maxRawImageBytes = 10 * 1024 * 1024;
+    const maxFinalImageBytes = 5 * 1024 * 1024;
+    if (file.size > maxRawImageBytes) {
+      setSelectedFile(null);
+      setCompressionInfo(null);
+      setFileError(
+        `Ukuran foto terlalu besar (${formatBytes(file.size)}). Maksimal 10 MB.`,
+      );
+      e.target.value = "";
+      return;
+    }
+
     setIsCompressing(true);
     try {
       const result = await compressImage(file);
+      if (result.compressedSize > maxFinalImageBytes) {
+        setSelectedFile(null);
+        setCompressionInfo(null);
+        setFileError(
+          `Ukuran foto setelah kompresi masih melebihi 5 MB (${formatBytes(result.compressedSize)}).`,
+        );
+        e.target.value = "";
+        return;
+      }
       setSelectedFile(result.file);
       setCompressionInfo(
         `Lampiran siap: ${result.file.name} (${formatBytes(result.compressedSize)})`,
       );
     } catch {
-      setSelectedFile(file);
+      if (file.size <= maxFinalImageBytes) {
+        setSelectedFile(file);
+        setCompressionInfo(
+          `Lampiran siap: ${file.name} (${formatBytes(file.size)})`,
+        );
+      } else {
+        setSelectedFile(null);
+        setCompressionInfo(null);
+        setFileError("Gagal memproses foto. Gunakan foto di bawah 5 MB.");
+        e.target.value = "";
+      }
     } finally {
       setIsCompressing(false);
     }

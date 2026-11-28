@@ -2,12 +2,16 @@ import { useState, useEffect, useCallback } from 'react';
 import { fetchSigapBencanaReports, isSigapConfigured } from '../../lib/sigap-api';
 import type { SigapBencanaReport } from '../../types/bencana';
 
-export function useSigapBencanaList() {
+export function useSigapBencanaList(enabled = true) {
   const [items, setItems] = useState<SigapBencanaReport[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const fetchReports = useCallback(async () => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     setError(null);
 
@@ -25,7 +29,7 @@ export function useSigapBencanaList() {
       setItems(sorted);
     }
     setIsLoading(false);
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     fetchReports();
