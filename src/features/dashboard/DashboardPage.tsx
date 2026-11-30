@@ -40,6 +40,7 @@ import { DISPENSASI_STATUS } from '../../types/dispensasi';
 import { BencanaCardList, useSigapBencanaList } from '../bencana';
 import { RejectModal, useDispensasiList } from '../dispensasi';
 import { LoginPage, useAuthSession } from '../auth';
+import DispensasiCalendar from './DispensasiCalendar';
 import TopicSummarySection from './TopicSummarySection';
 import TrendSection from './TrendSection';
 
@@ -814,6 +815,10 @@ export default function DashboardPage() {
                   onNavigateSection={(sec) => handleSelectNav(sec)}
                 />
               )}
+
+              {/* KALENDER DISPENSASI & HARI LIBUR INDONESIA */}
+              {(activeNav === 'dashboard' || activeNav === 'dispensasi') &&
+                canReadDispensasi && <DispensasiCalendar items={items} />}
 
               {/* GRAFIK TREN ALA OWID */}
               {(activeNav === 'dashboard' || activeNav === 'tren') && (

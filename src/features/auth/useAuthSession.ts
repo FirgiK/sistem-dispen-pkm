@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { User } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '../../lib/supabase';
-import type { AuthProfile, PermissionId } from '../../types/auth';
+import { useCallback, useEffect, useState } from "react";
+import type { User } from "@supabase/supabase-js";
+import { isSupabaseConfigured, supabase } from "../../lib/supabase";
+import type { AuthProfile, PermissionId } from "../../types/auth";
 
 interface AccessData {
   profile: AuthProfile | null;
@@ -17,25 +17,25 @@ const EMPTY_ACCESS: AccessData = {
 
 function mapAuthErrorMessage(rawMessage: string): string {
   const lower = rawMessage.toLowerCase();
-  if (lower.includes('invalid login credentials')) {
-    return 'Email atau kata sandi salah.';
+  if (lower.includes("invalid login credentials")) {
+    return "Email atau kata sandi salah.";
   }
-  if (lower.includes('email not confirmed')) {
-    return 'Email akun belum dikonfirmasi.';
+  if (lower.includes("email not confirmed")) {
+    return "Email akun belum dikonfirmasi.";
   }
-  if (lower.includes('failed to fetch') || lower.includes('network')) {
-    return 'Gagal terhubung ke server autentikasi. Periksa koneksi internet.';
+  if (lower.includes("failed to fetch") || lower.includes("network")) {
+    return "Gagal terhubung ke server autentikasi. Periksa koneksi internet.";
   }
-  return 'Gagal masuk ke dashboard. Silakan coba lagi.';
+  return "Gagal masuk ke dashboard. Silakan coba lagi.";
 }
 
 async function fetchUserAccess(authUser: User): Promise<AccessData> {
   if (!supabase) return EMPTY_ACCESS;
 
   const { data: profileRow, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, is_active')
-    .eq('id', authUser.id)
+    .from("profiles")
+    .select("id, email, full_name, is_active")
+    .eq("id", authUser.id)
     .maybeSingle();
 
   if (profileError || !profileRow) {
@@ -54,9 +54,9 @@ async function fetchUserAccess(authUser: User): Promise<AccessData> {
   }
 
   const { data: userRoleRows, error: rolesError } = await supabase
-    .from('user_roles')
-    .select('role_id')
-    .eq('user_id', authUser.id);
+    .from("user_roles")
+    .select("role_id")
+    .eq("user_id", authUser.id);
 
   if (rolesError || !userRoleRows || userRoleRows.length === 0) {
     return { profile, roles: [], permissions: new Set() };
@@ -65,9 +65,9 @@ async function fetchUserAccess(authUser: User): Promise<AccessData> {
   const roleIds = userRoleRows.map((row) => row.role_id as string);
 
   const { data: permRows, error: permError } = await supabase
-    .from('role_permissions')
-    .select('permission')
-    .in('role_id', roleIds);
+    .from("role_permissions")
+    .select("permission")
+    .in("role_id", roleIds);
 
   if (permError || !permRows) {
     return { profile, roles: roleIds, permissions: new Set() };
@@ -97,7 +97,7 @@ export function useAuthSession() {
         if (!isMounted) return;
 
         if (error) {
-          setAuthError('Gagal memeriksa sesi login.');
+          setAuthError("Gagal memeriksa sesi login.");
           setUser(null);
           setAccess(EMPTY_ACCESS);
           return;
@@ -114,7 +114,7 @@ export function useAuthSession() {
         }
       } catch {
         if (isMounted) {
-          setAuthError('Gagal memeriksa sesi login.');
+          setAuthError("Gagal memeriksa sesi login.");
         }
       } finally {
         if (isMounted) setIsLoading(false);
@@ -127,15 +127,23 @@ export function useAuthSession() {
       async (_event, session) => {
         if (!isMounted) return;
         const sessionUser = session?.user ?? null;
-        setUser(sessionUser);
 
         if (sessionUser) {
-          const nextAccess = await fetchUserAccess(sessionUser);
-          if (isMounted) setAccess(nextAccess);
+          setIsLoading(true);
+          setUser(sessionUser);
+          try {
+            const nextAccess = await fetchUserAccess(sessionUser);
+            if (isMounted) setAccess(nextAccess);
+          } catch {
+            if (isMounted) setAccess(EMPTY_ACCESS);
+          } finally {
+            if (isMounted) setIsLoading(false);
+          }
         } else {
+          setUser(null);
           setAccess(EMPTY_ACCESS);
+          setIsLoading(false);
         }
-        if (isMounted) setIsLoading(false);
       },
     );
 
@@ -147,7 +155,7 @@ export function useAuthSession() {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) {
-      return { error: 'Konfigurasi Supabase belum tersedia.' };
+      return { error: "Konfigurasi Supabase belum tersedia." };
     }
 
     setAuthError(null);
