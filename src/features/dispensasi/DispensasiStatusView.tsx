@@ -144,7 +144,7 @@ export default function DispensasiStatusView({
           <span className="text-slate-500 block font-medium mb-1">Bukti / Lampiran</span>
           {submission.lampiranUrl ? (
             <span className="text-slate-700 font-medium">
-              Lampiran bukti terunggah (privat, dapat dilihat Pimpinan)
+              Lampiran bukti terunggah (privat, dapat dilihat Kepala Puskesmas)
             </span>
           ) : (
             <span className="text-slate-400 text-[11px]">Tidak ada lampiran bukti</span>
@@ -153,7 +153,7 @@ export default function DispensasiStatusView({
 
         {submission.status === DISPENSASI_STATUS.DITOLAK && submission.alasanPenolakan && (
           <div className="mt-3 p-3.5 rounded-md bg-red-50 border border-red-200 text-xs text-red-800">
-            <span className="font-semibold block mb-1">Catatan Penolakan dari Pimpinan</span>
+            <span className="font-semibold block mb-1">Catatan Penolakan dari Kepala Puskesmas</span>
             <p className="whitespace-pre-wrap">{submission.alasanPenolakan}</p>
           </div>
         )}
@@ -208,7 +208,7 @@ export default function DispensasiStatusView({
         isOpen={isCancelDialogOpen}
         onClose={() => setIsCancelDialogOpen(false)}
         title="Batalkan Pengajuan Dispensasi?"
-        description="Pengajuan ini akan ditandai sebagai 'Dibatalkan' dan pimpinan tidak akan memprosesnya di Sadasbor. Tindakan ini tidak dapat diurungkan."
+        description="Pengajuan ini akan ditandai sebagai 'Dibatalkan' dan Kepala Puskesmas tidak akan memprosesnya di Sadasbor. Tindakan ini tidak dapat diurungkan."
         confirmText="Ya, Batalkan Pengajuan"
         confirmVariant="danger"
         onConfirm={handleConfirmCancel}

@@ -56,7 +56,7 @@ export default function LoginPage({
               textColor="dark"
               showText={true}
               title="UPTD PUSKESMAS CIPATUJAH"
-              subtitle="Dashboard Pimpinan & Manajemen Sistem"
+              subtitle="Dashboard Kepala Puskesmas & Manajemen Sistem"
             />
           </div>
 
@@ -162,12 +162,9 @@ export default function LoginPage({
             </form>
           )}
 
-          <div className="border-t border-slate-200 pt-3 flex items-center justify-between text-xs text-slate-500">
-            <Link to="/dispensasi" className="hover:text-slate-900 underline">
-              Buka Form Dispensasi
-            </Link>
-            <Link to="/layanan" className="hover:text-slate-900 underline">
-              Portal Layanan
+          <div className="border-t border-slate-200 pt-3 flex items-center justify-center text-xs text-slate-500">
+            <Link to="/" className="hover:text-slate-900 underline">
+              Kembali ke Beranda Portal
             </Link>
           </div>
         </div>

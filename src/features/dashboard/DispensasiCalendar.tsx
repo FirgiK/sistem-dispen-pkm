@@ -3,7 +3,7 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Loader2 } from 'lu
 import { StatusBadge } from '../../components';
 import type { MergedDispensasiItem } from '../../lib/dispensasi-sync';
 import type { DispensasiType } from '../../types/dispensasi';
-import { useIndonesiaHolidays } from './useIndonesiaHolidays';
+import { useHolidays } from './useHolidays';
 
 interface DispensasiCalendarProps {
   items: MergedDispensasiItem[];
@@ -80,7 +80,7 @@ export default function DispensasiCalendar({ items }: DispensasiCalendarProps) {
   const viewYear = viewDate.getFullYear();
   const viewMonth = viewDate.getMonth();
 
-  const { holidaysByDate, isLoading: isHolidayLoading } = useIndonesiaHolidays(viewYear);
+  const { holidaysByDate, isLoading: isHolidayLoading } = useHolidays(viewYear);
 
   // Petakan setiap tanggal (YYYY-MM-DD) dalam bulan yang tampil ke daftar pengajuan dispen
   const itemsByDate = useMemo(() => {
@@ -161,22 +161,22 @@ export default function DispensasiCalendar({ items }: DispensasiCalendarProps) {
   }
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+    <section className="rounded-lg border border-slate-200 bg-white p-3.5 sm:p-4 space-y-3">
       {/* Header Kalender */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-200 pb-2.5">
         <div className="flex items-center gap-2">
-          <CalendarIcon className="h-4 w-4 text-slate-700" strokeWidth={1.75} />
+          <CalendarIcon className="h-4 w-4 text-slate-700 shrink-0" strokeWidth={1.75} />
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               Kalender Dispensasi &amp; Hari Libur
             </h2>
-            <p className="text-xs text-slate-500">
-              Klik tanggal bertanda untuk melihat daftar pegawai yang dispen.
+            <p className="text-[11px] text-slate-500">
+              Klik tanggal untuk melihat daftar pegawai yang dispen.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 self-start sm:self-auto">
           {isHolidayLoading && (
             <Loader2
               className="h-3.5 w-3.5 animate-spin text-slate-400 mr-1"
@@ -186,7 +186,7 @@ export default function DispensasiCalendar({ items }: DispensasiCalendarProps) {
           <button
             type="button"
             onClick={goToToday}
-            className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="cursor-pointer rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
           >
             Hari Ini
           </button>
@@ -194,174 +194,170 @@ export default function DispensasiCalendar({ items }: DispensasiCalendarProps) {
             type="button"
             onClick={goToPrevMonth}
             aria-label="Bulan sebelumnya"
-            className="cursor-pointer rounded border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-50"
+            className="cursor-pointer rounded border border-slate-300 bg-white p-1 text-slate-700 hover:bg-slate-50"
           >
             <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
-          <span className="min-w-[130px] text-center text-xs font-semibold text-slate-900 capitalize">
+          <span className="min-w-[115px] text-center text-xs font-semibold text-slate-900 capitalize">
             {monthLabel}
           </span>
           <button
             type="button"
             onClick={goToNextMonth}
             aria-label="Bulan berikutnya"
-            className="cursor-pointer rounded border border-slate-300 bg-white p-1.5 text-slate-700 hover:bg-slate-50"
+            className="cursor-pointer rounded border border-slate-300 bg-white p-1 text-slate-700 hover:bg-slate-50"
           >
             <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
         </div>
       </div>
 
-      {/* Grid Hari */}
-      <div>
-        <div className="grid grid-cols-7 gap-1 mb-1">
-          {WEEKDAYS.map((dayName, idx) => (
-            <div
-              key={dayName}
-              className={`py-1 text-center text-[11px] font-semibold uppercase tracking-wider ${
-                idx === 0 ? 'text-red-600' : 'text-slate-500'
-              }`}
-            >
-              {dayName}
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-7 gap-1">
-          {calendarCells.map((cell, idx) => {
-            if (!cell) {
-              return <div key={`empty-${idx}`} className="h-12 sm:h-14 rounded bg-slate-50/40" />;
-            }
-
-            const dayItems = itemsByDate.get(cell.dateKey) || [];
-            const holidayName = holidaysByDate.get(cell.dateKey);
-            const isRedDate = cell.isSunday || Boolean(holidayName);
-            const isSelected = cell.dateKey === selectedDateKey;
-            const isToday = cell.dateKey === todayKey;
-
-            // Kumpulkan tipe dispen unik pada tanggal ini untuk titik warna
-            const uniqueTypes = Array.from(
-              new Set(dayItems.map((item) => item.jenisDispensasi)),
-            );
-
-            return (
-              <button
-                key={cell.dateKey}
-                type="button"
-                onClick={() => setSelectedDateKey(cell.dateKey)}
-                title={holidayName || undefined}
-                className={`cursor-pointer relative flex flex-col items-center justify-between rounded-md border p-1.5 h-12 sm:h-14 transition-colors ${
-                  isSelected
-                    ? 'border-slate-900 bg-slate-100 ring-1 ring-slate-900'
-                    : isToday
-                      ? 'border-slate-400 bg-white hover:bg-slate-50'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <span
-                  className={`text-xs font-mono tabular-nums ${
-                    isRedDate
-                      ? 'font-bold text-red-600'
-                      : isSelected || isToday
-                        ? 'font-bold text-slate-900'
-                        : 'font-medium text-slate-700'
+      {/* Desktop 1 Baris Rasio 7:3 (8:4 pada 12-kolom) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        {/* Kiri: Grid Kalender + Legenda */}
+        <div className="lg:col-span-8 space-y-2.5">
+          <div>
+            <div className="grid grid-cols-7 gap-1 mb-1">
+              {WEEKDAYS.map((dayName, idx) => (
+                <div
+                  key={dayName}
+                  className={`py-0.5 text-center text-[10px] font-semibold uppercase tracking-wider ${
+                    idx === 0 ? 'text-red-600' : 'text-slate-500'
                   }`}
                 >
-                  {cell.day}
-                </span>
-
-                {/* Titik penanda tipe dispen */}
-                <div className="flex items-center justify-center gap-1 min-h-[8px]">
-                  {uniqueTypes.map((type) => (
-                    <span
-                      key={type}
-                      className={`h-1.5 w-1.5 rounded-full ${getTypeStyle(type).dotClass}`}
-                      aria-label={type}
-                    />
-                  ))}
+                  {dayName}
                 </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              ))}
+            </div>
 
-      {/* Legenda */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-600">
-        {(Object.keys(TYPE_STYLE) as DispensasiType[]).map((type) => (
-          <span key={type} className="inline-flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${TYPE_STYLE[type].dotClass}`} />
-            <span>{TYPE_STYLE[type].label}</span>
-          </span>
-        ))}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="font-mono font-bold text-red-600">17</span>
-          <span>Minggu / Libur Nasional</span>
-        </span>
-      </div>
+            <div className="grid grid-cols-7 gap-1">
+              {calendarCells.map((cell, idx) => {
+                if (!cell) {
+                  return <div key={`empty-${idx}`} className="h-9 sm:h-10 rounded bg-slate-50/40" />;
+                }
 
-      {/* Section Detail Tanggal Terpilih */}
-      <div className="rounded-md border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold text-slate-900">
-            {formatFullIndonesianDate(selectedDateKey)}
-          </h3>
-          <span className="text-[11px] font-mono text-slate-500">
-            {selectedItems.length} pengajuan
-          </span>
-        </div>
+                const dayItems = itemsByDate.get(cell.dateKey) || [];
+                const holidayName = holidaysByDate.get(cell.dateKey);
+                const isRedDate = cell.isSunday || Boolean(holidayName);
+                const isSelected = cell.dateKey === selectedDateKey;
+                const isToday = cell.dateKey === todayKey;
 
-        {selectedHolidayName && (
-          <div className="rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-700">
-            Hari Libur Nasional: {selectedHolidayName}
-          </div>
-        )}
+                const uniqueTypes = Array.from(
+                  new Set(dayItems.map((item) => item.jenisDispensasi)),
+                );
 
-        {selectedItems.length === 0 ? (
-          <p className="text-xs text-slate-500 py-1">
-            Tidak ada pengajuan dispensasi pada tanggal ini.
-          </p>
-        ) : (
-          <div className="divide-y divide-slate-200 rounded border border-slate-200 bg-white">
-            {selectedItems.map((item) => {
-              const typeMeta = getTypeStyle(item.jenisDispensasi);
-              const subDetail =
-                item.subJenisShift || item.keteranganIzinLainnya || null;
-
-              return (
-                <div
-                  key={item.id || item.localId}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-slate-900">
-                        {item.namaPengaju}
-                      </span>
-                      <span className="text-slate-400">·</span>
-                      <span className="text-slate-600">{item.jobBagian}</span>
-                    </div>
-                    {subDetail && (
-                      <p className="text-[11px] text-slate-500 mt-0.5 truncate">
-                        {subDetail}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => setSelectedDateKey(cell.dateKey)}
+                    title={holidayName || undefined}
+                    className={`cursor-pointer relative flex flex-col items-center justify-between rounded border p-1 h-9 sm:h-10 transition-colors ${
+                      isSelected
+                        ? 'border-slate-900 bg-slate-100 ring-1 ring-slate-900'
+                        : isToday
+                          ? 'border-slate-400 bg-white hover:bg-slate-50'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
+                    }`}
+                  >
                     <span
-                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium ${typeMeta.badgeClass}`}
+                      className={`text-[11px] font-mono tabular-nums leading-none ${
+                        isRedDate
+                          ? 'font-bold text-red-600'
+                          : isSelected || isToday
+                            ? 'font-bold text-slate-900'
+                            : 'font-medium text-slate-700'
+                      }`}
                     >
-                      <span className={`h-1.5 w-1.5 rounded-full ${typeMeta.dotClass}`} />
-                      {typeMeta.label}
+                      {cell.day}
                     </span>
-                    <StatusBadge status={item.status} />
-                  </div>
-                </div>
-              );
-            })}
+
+                    <div className="flex items-center justify-center gap-0.5 min-h-[6px]">
+                      {uniqueTypes.map((type) => (
+                        <span
+                          key={type}
+                          className={`h-1.5 w-1.5 rounded-full ${getTypeStyle(type).dotClass}`}
+                          aria-label={type}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
+
+          {/* Legenda Ringkas */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+            {(Object.keys(TYPE_STYLE) as DispensasiType[]).map((type) => (
+              <span key={type} className="inline-flex items-center gap-1">
+                <span className={`h-2 w-2 rounded-full ${TYPE_STYLE[type].dotClass}`} />
+                <span>{TYPE_STYLE[type].label}</span>
+              </span>
+            ))}
+            <span className="inline-flex items-center gap-1">
+              <span className="font-mono font-bold text-red-600">17</span>
+              <span>Libur / Minggu</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Kanan: List Pegawai Dispen pada Tanggal Terpilih */}
+        <div className="lg:col-span-4 rounded-md border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-slate-900 leading-snug">
+              {formatFullIndonesianDate(selectedDateKey)}
+            </h3>
+            <span className="text-[11px] font-mono text-slate-500 shrink-0">
+              {selectedItems.length}
+            </span>
+          </div>
+
+          {selectedHolidayName && (
+            <div className="rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700">
+              Libur: {selectedHolidayName}
+            </div>
+          )}
+
+          {selectedItems.length === 0 ? (
+            <p className="text-xs text-slate-500 py-2">
+              Tidak ada pengajuan dispensasi pada tanggal ini.
+            </p>
+          ) : (
+            <div className="max-h-[260px] overflow-y-auto divide-y divide-slate-200 rounded border border-slate-200 bg-white">
+              {selectedItems.map((item) => {
+                const typeMeta = getTypeStyle(item.jenisDispensasi);
+                const subDetail =
+                  item.subJenisShift || item.keteranganIzinLainnya || null;
+
+                return (
+                  <div key={item.id || item.localId} className="p-2 space-y-1 text-xs">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 truncate">
+                          {item.namaPengaju}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {item.jobBagian}
+                          {subDetail ? ` · ${subDetail}` : ''}
+                        </p>
+                      </div>
+                      <StatusBadge status={item.status} className="shrink-0" />
+                    </div>
+                    <div>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-medium ${typeMeta.badgeClass}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full ${typeMeta.dotClass}`} />
+                        {typeMeta.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

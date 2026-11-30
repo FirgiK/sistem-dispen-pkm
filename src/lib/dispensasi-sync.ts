@@ -293,8 +293,10 @@ export async function cancelDispensasi(
  */
 export async function fetchSubmissionStatus(
   localId?: string,
-  _remoteId?: string,
+  remoteId?: string,
 ): Promise<MergedDispensasiItem | null> {
+  let serverConfirmedMissing = false;
+
   // Cek server via RPC terbatas jika online dan punya localId
   if (isSupabaseConfigured && supabase && localId && navigator.onLine) {
     try {
@@ -324,6 +326,10 @@ export async function fetchSubmissionStatus(
           source: 'server',
         };
       }
+
+      if (!error && !data) {
+        serverConfirmedMissing = true;
+      }
     } catch {
       // Fallback ke penyimpanan lokal jika jaringan gagal
     }
@@ -334,6 +340,15 @@ export async function fetchSubmissionStatus(
     try {
       const draft = await getDispensasiDraft(localId);
       if (draft) {
+        // Jika sudah pernah tersinkronisasi namun tidak ada lagi di server -> sudah dihapus pimpinan
+        if (
+          serverConfirmedMissing &&
+          (draft.remoteId || draft.syncStatus === 'synced' || Boolean(remoteId))
+        ) {
+          await deleteDispensasiDraft(localId).catch(() => {});
+          return null;
+        }
+
         return {
           id: draft.localId,
           localId: draft.localId,

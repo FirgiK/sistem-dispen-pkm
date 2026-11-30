@@ -1,22 +1,22 @@
-import PuskesmasLogo from './PuskesmasLogo';
+import PuskesmasLogo from "./PuskesmasLogo";
 
 interface FooterProps {
   className?: string;
-  maxWidth?: 'dashboard' | 'form' | 'default' | 'full';
+  maxWidth?: "dashboard" | "form" | "default" | "full";
 }
 
 export default function Footer({
-  className = '',
-  maxWidth = 'dashboard',
+  className = "",
+  maxWidth = "dashboard",
 }: FooterProps) {
   const containerClass =
-    maxWidth === 'form'
-      ? 'max-w-2xl'
-      : maxWidth === 'full'
-      ? 'max-w-7xl'
-      : maxWidth === 'dashboard'
-      ? 'max-w-6xl'
-      : 'max-w-3xl';
+    maxWidth === "form"
+      ? "max-w-2xl"
+      : maxWidth === "full"
+        ? "max-w-7xl"
+        : maxWidth === "dashboard"
+          ? "max-w-6xl"
+          : "max-w-3xl";
 
   return (
     <footer
@@ -37,14 +37,14 @@ export default function Footer({
               Satu Jendela Layanan & Pemantauan Internal
             </p>
             <p className="text-[11px] text-slate-500">
-              Jl. Raya Cipatujah, Kec. Cipatujah, Kab. Tasikmalaya, Jawa Barat 46189
+              Jl. Raya Cipatujah, Kec. Cipatujah, Kab. Tasikmalaya, Jawa Barat
+              46189
             </p>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-4 text-[11px] text-slate-500 text-center sm:text-left">
           <p>© 2026 UPTD Puskesmas Cipatujah. Hak Cipta Dilindungi.</p>
-          <p>MagangHub Batch 3 — Pranata Komputer</p>
         </div>
       </div>
     </footer>

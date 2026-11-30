@@ -6,8 +6,8 @@ import { Loader2 } from 'lucide-react';
 const DispensasiFormPage = lazy(() =>
   import('./features/dispensasi/DispensasiFormPage')
 );
-const DashboardPage = lazy(() =>
-  import('./features/dashboard/DashboardPage')
+const DashboardAuthGate = lazy(() =>
+  import('./features/dashboard/DashboardAuthGate')
 );
 const PortalLayananPage = lazy(() =>
   import('./features/portal/PortalLayananPage')
@@ -32,12 +32,12 @@ export default function App() {
     <BrowserRouter>
       <Suspense fallback={<PageLoadingFallback />}>
         <Routes>
-          {/* Halaman utama default diarahkan ke /dashboard */}
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          {/* Halaman utama: Landing Page Portal Layanan */}
+          <Route path="/" element={<PortalLayananPage />} />
 
-          {/* Portal 6 Grid Layanan Mandiri Petugas */}
-          <Route path="/layanan" element={<PortalLayananPage />} />
-          <Route path="/portal" element={<Navigate to="/layanan" replace />} />
+          {/* Redirect rute lama ke halaman utama */}
+          <Route path="/layanan" element={<Navigate to="/" replace />} />
+          <Route path="/portal" element={<Navigate to="/" replace />} />
 
           {/* Template Halaman Coming Soon untuk layanan yang belum dihubungkan */}
           <Route path="/coming-soon" element={<ComingSoonPage />} />
@@ -45,11 +45,11 @@ export default function App() {
           {/* Form pengajuan dispensasi — satu link, tanpa login */}
           <Route path="/dispensasi" element={<DispensasiFormPage />} />
 
-          {/* Dashboard Terpadu Puskesmas */}
-          <Route path="/dashboard" element={<DashboardPage />} />
+          {/* Dashboard Terpadu Puskesmas (Auth Gate ringan sebelum memuat chunk dashboard) */}
+          <Route path="/dashboard" element={<DashboardAuthGate />} />
 
-          {/* Catch-all: semua rute tidak dikenal otomatis diarahkan ke /dashboard */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          {/* Catch-all: semua rute tidak dikenal diarahkan ke halaman utama */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

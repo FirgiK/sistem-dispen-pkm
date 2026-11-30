@@ -12,7 +12,7 @@ interface CachedHolidayEntry {
  * Mengambil daftar hari libur nasional Indonesia per tahun dari API publik
  * dengan cache localStorage + fallback JSON GitHub agar tetap berjalan saat offline.
  */
-export function useIndonesiaHolidays(year: number) {
+export function useHolidays(year: number) {
   const [fetchedByYear, setFetchedByYear] = useState<
     Record<number, Map<string, string>>
   >({});

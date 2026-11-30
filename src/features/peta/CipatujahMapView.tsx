@@ -309,32 +309,33 @@ export default function CipatujahMapView({
                 onZoomChange={setZoomLevel}
               />
 
-              {/* Marker Acuan 15 Desa */}
-              {CIPATUJAH_VILLAGES.map((village) => {
-                const isSelected = selectedVillage?.id === village.id;
-                return (
-                  <CircleMarker
-                    key={village.id}
-                    center={[village.lat, village.lng]}
-                    radius={isSelected ? 7 : 4}
-                    pathOptions={{
-                      color: isSelected ? "#0F172A" : "#64748B",
-                      fillColor: isSelected ? "#0F172A" : "#CBD5E1",
-                      fillOpacity: isSelected ? 0.9 : 0.6,
-                      weight: isSelected ? 2 : 1,
-                    }}
-                    eventHandlers={{
-                      click: () => setSelectedVillage(village),
-                    }}
-                  >
-                    <Tooltip direction="top" offset={[0, -4]}>
-                      <span className="text-xs font-medium">
-                        Desa {village.name}
-                      </span>
-                    </Tooltip>
-                  </CircleMarker>
-                );
-              })}
+              {/* Marker Acuan 15 Desa (hanya tampil jika ada lapisan aktif yang dipilih) */}
+              {activeLayers.size > 0 &&
+                CIPATUJAH_VILLAGES.map((village) => {
+                  const isSelected = selectedVillage?.id === village.id;
+                  return (
+                    <CircleMarker
+                      key={village.id}
+                      center={[village.lat, village.lng]}
+                      radius={isSelected ? 7 : 4}
+                      pathOptions={{
+                        color: isSelected ? "#0F172A" : "#64748B",
+                        fillColor: isSelected ? "#0F172A" : "#CBD5E1",
+                        fillOpacity: isSelected ? 0.9 : 0.6,
+                        weight: isSelected ? 2 : 1,
+                      }}
+                      eventHandlers={{
+                        click: () => setSelectedVillage(village),
+                      }}
+                    >
+                      <Tooltip direction="top" offset={[0, -4]}>
+                        <span className="text-xs font-medium">
+                          Desa {village.name}
+                        </span>
+                      </Tooltip>
+                    </CircleMarker>
+                  );
+                })}
 
               {/* Lapisan Bencana (Klaster Haversine 1 km, Kuning -> Merah, Tanpa Hijau) */}
               {disasterClusters.map((cluster) => {

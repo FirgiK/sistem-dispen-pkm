@@ -20,11 +20,11 @@ export default function ComingSoonPage() {
       }
       headerRight={
         <Link
-          to="/layanan"
+          to="/"
           className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
         >
           <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span>Kembali ke Portal</span>
+          <span>Kembali ke Beranda</span>
         </Link>
       }
     >
@@ -56,11 +56,11 @@ export default function ComingSoonPage() {
 
           <div className="mt-6 flex justify-center">
             <Link
-              to="/layanan"
+              to="/"
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Kembali ke Portal Layanan</span>
+              <span>Kembali ke Beranda Portal</span>
             </Link>
           </div>
         </div>
