@@ -77,7 +77,6 @@ Isi variabel dengan kredensial Supabase Anda:
 ```env
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon-key-anda>
-VITE_SIGAP_API_URL=
 ```
 
 ### 4. Menjalankan Server Pengembangan

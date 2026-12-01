@@ -1,4 +1,4 @@
-import { AlertTriangle, ExternalLink, MapPin, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ExternalLink, MapPin, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button, Card } from '../../components';
 import { useSigapBencanaList } from './useSigapBencanaList';
 import { SIGAP_PORTAL_URL, SIGAP_STATUS_COLORS } from '../../config/bencana';
@@ -20,30 +20,10 @@ function formatDateTimeID(dateStr: string): string {
 }
 
 export default function BencanaCardList() {
-  const { items, isConfigured, isLoading, error, refresh } = useSigapBencanaList();
+  const { items, isLoading, error, refresh } = useSigapBencanaList();
 
   return (
     <div className="space-y-4">
-      {/* Status Koneksi API SIGAP */}
-      {!isConfigured && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" strokeWidth={1.75} />
-            <div className="space-y-1">
-              <p className="font-semibold text-amber-900 text-sm">
-                API SIGAP belum terhubung
-              </p>
-              <p className="text-amber-800 leading-relaxed">
-                Total laporan aktif ditampilkan sebagai <span className="font-mono font-semibold">0</span> karena endpoint resmi belum dikonfigurasi. Tidak ada data simulasi yang dimasukkan ke hitungan dashboard.
-              </p>
-              <p className="text-[11px] text-amber-800">
-                Hubungkan dengan mengisi <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">VITE_SIGAP_API_URL</code> pada file <code className="bg-amber-100 px-1 py-0.5 rounded font-mono">.env</code>.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Header Daftar Laporan Bencana */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -56,7 +36,7 @@ export default function BencanaCardList() {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            Urutan berdasarkan waktu kejadian terbaru • Sumber: API SIGAP Cipatujah
+            Urutan berdasarkan waktu kejadian terbaru • Sumber: Supabase (laporan_bencana)
           </p>
         </div>
 
@@ -74,8 +54,8 @@ export default function BencanaCardList() {
             variant="secondary"
             size="sm"
             onClick={refresh}
-            disabled={isLoading || !isConfigured}
-            title="Muat ulang data dari SIGAP"
+            disabled={isLoading}
+            title="Muat ulang data laporan bencana"
             className="inline-flex items-center gap-1.5"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} strokeWidth={1.75} />
@@ -86,7 +66,7 @@ export default function BencanaCardList() {
 
       {isLoading && (
         <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-xs text-slate-500">
-          Mengambil data dari server SIGAP...
+          Mengambil data laporan bencana...
         </div>
       )}
 
@@ -101,12 +81,10 @@ export default function BencanaCardList() {
           <div className="flex flex-col items-center justify-center py-10 text-center">
             <ShieldCheck className="h-8 w-8 text-slate-400" strokeWidth={1.5} />
             <p className="mt-3 text-sm font-medium text-slate-700">
-              {isConfigured ? 'Belum ada laporan bencana aktif' : 'API SIGAP belum terhubung'}
+              Belum ada laporan bencana
             </p>
             <p className="mt-1 max-w-md text-xs text-slate-500">
-              {isConfigured
-                ? 'Laporan kejadian bencana yang masuk melalui web SIGAP akan tampil otomatis di daftar ini.'
-                : 'Daftar laporan dan grafik bencana tetap kosong (0) sampai koneksi API SIGAP resmi diaktifkan.'}
+              Laporan kejadian bencana yang masuk melalui SIGAP akan tampil otomatis di daftar ini.
             </p>
           </div>
         </Card>
@@ -134,7 +112,7 @@ export default function BencanaCardList() {
                         <span
                           className={`font-mono uppercase tracking-wider text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}
                         >
-                          {b.status || 'BELUM DIVERIFIKASI'}
+                          {b.status || 'Belum Diverifikasi'}
                         </span>
                       </div>
                       <p className="flex items-center gap-1 text-xs text-slate-600 mt-1">
@@ -152,39 +130,30 @@ export default function BencanaCardList() {
                     </div>
                   </div>
 
-                  {/* Deskripsi */}
-                  <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
-                    <span className="font-medium text-slate-500 block mb-0.5">
-                      Deskripsi Lapangan:
-                    </span>
-                    <p className="whitespace-pre-wrap leading-relaxed">{b.deskripsi}</p>
-                  </div>
-
-                  {/* Kondisi Korban & Kebutuhan Bantuan */}
-                  {(b.kondisi_korban || b.kebutuhan_bantuan) && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs border border-amber-200 bg-amber-50/70 rounded-md p-2.5">
-                      {b.kondisi_korban && (
-                        <div>
-                          <span className="font-semibold text-amber-900 block">Kondisi Korban:</span>
-                          <span className="text-amber-950">{b.kondisi_korban}</span>
-                        </div>
+                  {/* Detail Lokasi & Koordinat (jika tersedia) */}
+                  {(b.lokasi_detail || (b.latitude !== null && b.longitude !== null)) && (
+                    <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700 space-y-1">
+                      {b.lokasi_detail && (
+                        <p className="leading-relaxed">
+                          <span className="font-medium text-slate-500">Detail Lokasi: </span>
+                          {b.lokasi_detail}
+                        </p>
                       )}
-                      {b.kebutuhan_bantuan && (
-                        <div>
-                          <span className="font-semibold text-amber-900 block">Kebutuhan Bantuan:</span>
-                          <span className="text-amber-950">{b.kebutuhan_bantuan}</span>
-                        </div>
+                      {b.latitude !== null && b.longitude !== null && (
+                        <p className="font-mono text-[11px] text-slate-500">
+                          Koordinat: {b.latitude}, {b.longitude}
+                        </p>
                       )}
                     </div>
                   )}
 
-                  {/* Info Pelapor & Waktu Laporan */}
+                  {/* Info Sumber & ID Sumber */}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1 border-t border-slate-100">
                     <span>
-                      Pelapor: <strong className="text-slate-700">{b.nama_pelapor}</strong> ({b.bagian_pos_tugas})
+                      Sumber: <strong className="text-slate-700">{b.sumber}</strong>
                     </span>
                     <span className="font-mono tabular-nums">
-                      Diterima: {formatDateTimeID(b.waktu_laporan)}
+                      ID Sumber: {b.id_sumber}
                     </span>
                   </div>
                 </div>

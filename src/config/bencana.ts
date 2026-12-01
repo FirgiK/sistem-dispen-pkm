@@ -4,6 +4,20 @@
 
 export const SIGAP_PORTAL_URL = 'https://sigap-pkmcipatujah.netlify.app/';
 
+export const SIGAP_STATUS_MAP: Record<string, string> = {
+  REPORTED: 'Belum Diverifikasi',
+  VERIFIED: 'Terverifikasi',
+  IN_PROGRESS: 'Sedang Ditangani',
+  RESOLVED: 'Selesai',
+};
+
+export function normalizeBencanaStatus(rawStatus: string | null | undefined): string {
+  if (!rawStatus) return 'Belum Diverifikasi';
+  const trimmed = rawStatus.trim();
+  if (!trimmed) return 'Belum Diverifikasi';
+  return SIGAP_STATUS_MAP[trimmed.toUpperCase()] ?? trimmed;
+}
+
 export const SIGAP_STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   'Belum Diverifikasi': {
     bg: 'bg-amber-50',

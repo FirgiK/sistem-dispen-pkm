@@ -159,13 +159,11 @@ function OwidBarChartCard({
 interface TrendSectionProps {
   dispensasiItems: MergedDispensasiItem[];
   sigapReports: SigapBencanaReport[];
-  isSigapConfigured: boolean;
 }
 
 export default function TrendSection({
   dispensasiItems,
   sigapReports,
-  isSigapConfigured,
 }: TrendSectionProps) {
   const [dispensasiDays, setDispensasiDays] = useState<WindowDays>(30);
   const [bencanaDays, setBencanaDays] = useState<WindowDays>(30);
@@ -176,10 +174,9 @@ export default function TrendSection({
   }, [dispensasiItems, dispensasiDays]);
 
   const bencanaSeries = useMemo(() => {
-    if (!isSigapConfigured) return buildDailySeries([], bencanaDays);
-    const dates = sigapReports.map((r) => r.waktu_kejadian || r.waktu_laporan);
+    const dates = sigapReports.map((r) => r.waktu_kejadian);
     return buildDailySeries(dates, bencanaDays);
-  }, [sigapReports, isSigapConfigured, bencanaDays]);
+  }, [sigapReports, bencanaDays]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -202,18 +199,12 @@ export default function TrendSection({
         days={bencanaDays}
         onChangeDays={setBencanaDays}
         emptyMessage={
-          !isSigapConfigured
-            ? 'API SIGAP belum terhubung — grafik tren bencana kosong (0 data).'
-            : sigapReports.length === 0
+          sigapReports.length === 0
             ? 'Belum ada laporan bencana yang tercatat pada rentang ini.'
             : undefined
         }
-        caveat={
-          isSigapConfigured
-            ? 'Waktu dihitung dari waktu kejadian asli di lapangan, bukan waktu tiba di server.'
-            : 'Endpoint VITE_SIGAP_API_URL belum diatur. Tidak ada data simulasi yang ditampilkan.'
-        }
-        source="API SIGAP Puskesmas Cipatujah"
+        caveat="Waktu dihitung dari waktu kejadian asli di lapangan, bukan waktu tiba di server."
+        source="Supabase (tabel laporan_bencana)"
       />
     </div>
   );

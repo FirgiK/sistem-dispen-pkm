@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchSigapBencanaReports, isSigapConfigured } from '../../lib/sigap-api';
+import { fetchLaporanBencana } from '../../lib/sigap-api';
 import type { SigapBencanaReport } from '../../types/bencana';
 
 export function useSigapBencanaList(enabled = true) {
@@ -15,18 +15,13 @@ export function useSigapBencanaList(enabled = true) {
     setIsLoading(true);
     setError(null);
 
-    const res = await fetchSigapBencanaReports();
+    const res = await fetchLaporanBencana();
 
     if (res.error) {
       setError(res.error);
       setItems([]);
     } else {
-      const sorted = [...res.data].sort((a, b) => {
-        const tA = new Date(a.waktu_kejadian || a.waktu_laporan).getTime();
-        const tB = new Date(b.waktu_kejadian || b.waktu_laporan).getTime();
-        return tB - tA;
-      });
-      setItems(sorted);
+      setItems(res.data);
     }
     setIsLoading(false);
   }, [enabled]);
@@ -37,7 +32,6 @@ export function useSigapBencanaList(enabled = true) {
 
   return {
     items,
-    isConfigured: isSigapConfigured,
     isLoading,
     error,
     refresh: fetchReports,
