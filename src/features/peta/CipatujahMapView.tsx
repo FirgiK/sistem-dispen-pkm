@@ -4,7 +4,6 @@ import {
   MapContainer,
   Popup,
   TileLayer,
-  Tooltip,
   useMap,
   useMapEvents,
 } from "react-leaflet";
@@ -237,31 +236,9 @@ export default function CipatujahMapView({
           </div>
         </div>
 
-        {/* Peringatan Kejujuran Data */}
-        <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-          {!isSupabaseConfigured ? (
-            <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">
-              <AlertCircle
-                className="h-3.5 w-3.5 shrink-0"
-                strokeWidth={1.75}
-              />
-              Supabase belum terhubung: 8 lapisan{" "}
-              <code className="font-mono">titik_lapangan</code> kosong.
-            </span>
-          ) : (
-            !isLoadingFieldPoints &&
-            fieldPoints.length === 0 &&
-            !fieldPointsError && (
-              <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">
-                <AlertCircle
-                  className="h-3.5 w-3.5 shrink-0"
-                  strokeWidth={1.75}
-                />
-                Belum ada data pada <code className="font-mono">titik_lapangan</code> (0 titik).
-              </span>
-            )
-          )}
-          {fieldPointsError && (
+        {/* Peringatan Error Pengambilan Data */}
+        {fieldPointsError && (
+          <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1 rounded border border-red-200 bg-red-50 px-2 py-1 text-red-700">
               <AlertCircle
                 className="h-3.5 w-3.5 shrink-0"
@@ -269,8 +246,8 @@ export default function CipatujahMapView({
               />
               {fieldPointsError}
             </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Grid Peta Utama + Panel Desa */}
@@ -296,34 +273,6 @@ export default function CipatujahMapView({
                 selectedVillage={selectedVillage}
                 onZoomChange={setZoomLevel}
               />
-
-              {/* Marker Acuan 15 Desa (hanya tampil jika ada lapisan aktif yang dipilih) */}
-              {activeLayers.size > 0 &&
-                CIPATUJAH_VILLAGES.map((village) => {
-                  const isSelected = selectedVillage?.id === village.id;
-                  return (
-                    <CircleMarker
-                      key={village.id}
-                      center={[village.lat, village.lng]}
-                      radius={isSelected ? 7 : 4}
-                      pathOptions={{
-                        color: isSelected ? "#0F172A" : "#64748B",
-                        fillColor: isSelected ? "#0F172A" : "#CBD5E1",
-                        fillOpacity: isSelected ? 0.9 : 0.6,
-                        weight: isSelected ? 2 : 1,
-                      }}
-                      eventHandlers={{
-                        click: () => setSelectedVillage(village),
-                      }}
-                    >
-                      <Tooltip direction="top" offset={[0, -4]}>
-                        <span className="text-xs font-medium">
-                          Desa {village.name}
-                        </span>
-                      </Tooltip>
-                    </CircleMarker>
-                  );
-                })}
 
               {/* Lapisan Bencana (Klaster Haversine 1 km, Kuning -> Merah, Tanpa Hijau) */}
               {disasterClusters.map((cluster) => {

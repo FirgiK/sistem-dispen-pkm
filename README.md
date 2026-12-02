@@ -1,101 +1,117 @@
-# Dashboard UPTD Puskesmas Cipatujah
+# UPTD Puskesmas Cipatujah — Internal Portal & Dispensasi Dashboard
 
-Proyek Sistem Dashboard Terpadu dan Pengajuan Dispensasi Presensi Pegawai di lingkungan **UPTD Puskesmas Cipatujah, Dinas Kesehatan Kabupaten Tasikmalaya**.  
-Dikembangkan dalam program **MagangHub Kemnaker Batch 3** — Posisi: *Pranata Komputer*.
-
----
-
-## 🏥 Latar Belakang Masalah
-Petugas puskesmas menginput data pelayanan ke banyak aplikasi berbeda yang langsung terkirim ke sistem pusat/Dinas Kesehatan, sehingga Puskesmas Cipatujah tidak memiliki database lokal sendiri untuk memantau histori pelayanan dan bahan pengambilan keputusan berbasis data.
-
-Dashboard ini hadir sebagai **Satu Pintu / Satu Jendela (Single Window)** untuk integrasi dan visualisasi data lokal puskesmas, bukan menggantikan aplikasi yang sudah berjalan.
+An integrated **Single-Window Internal Service & Monitoring Portal** (*Satu Jendela Layanan & Pemantauan Internal*) for **UPTD Puskesmas Cipatujah, Tasikmalaya Regency Health Office**.  
+Developed under the **MagangHub Kemnaker Batch 3** program (*Pranata Komputer*).
 
 ---
 
-## 🚀 Fitur Utama
+## Background & Purpose
 
-### 1. Pengajuan & Pemantauan Dispensasi (Fitur 1 — Alur v3)
-- **Akses Mandiri Tanpa Login**: Petugas mengisi formulir pengajuan dispensasi lewat satu link resmi.
-- **Offline-First**: Formulir tetap dapat diisi penuh saat tidak ada sinyal internet. Draft tersimpan lokal di IndexedDB dan otomatis tersinkron ke server saat sinyal kembali.
-- **4 Status Resmi**:
+Puskesmas staff frequently submit operational data across separate central/regional applications, leaving the local facility without a unified view for daily supervision and decision-making.
+
+This application acts as a **single-window portal**—it does not replace existing upstream systems (such as Sadasbor or SIGAP), but provides:
+1. A public **Landing Page** (`/`) for staff self-service access without login.
+2. An **Offline-First Dispensasi Form** (`/dispensasi`) with client-side image compression and live submission status tracking.
+3. A **Role-Based Executive Dashboard** (`/dashboard`) for the **Kepala Puskesmas** and **IT Administrator** to review dispensasi requests, track schedules on an Indonesian holiday-synced calendar, monitor SIGAP disaster reports, and view integrated field maps.
+
+---
+
+## Core Features
+
+### 1. Public Landing Page (`/`)
+- Displays active services (**Pengajuan Dispensasi**, **Pelaporan Bencana SIGAP**) and upcoming integrations (`e-KIR`, `SIMADU`, `Laporan Kinerja`, `Layanan Mandiri Lainnya`) routed to `/coming-soon`.
+- Top-right quick access button (`Masuk` / `Buka Dashboard`) for authorized personnel.
+- Legacy routes (`/layanan`, `/portal`) and unknown paths redirect cleanly to `/`.
+
+### 2. Offline-First Dispensasi Workflow (`/dispensasi`)
+- **No-Login Submission**: Staff submit shift, field-duty (*Tugas Lapangan*), or leave requests via a single link.
+- **Offline Drafts & Auto-Sync**: Forms work offline using **IndexedDB (`idb`)** and automatically sync to Supabase once connectivity returns.
+- **Client-Side Attachment Compression**: Compresses uploaded evidence images in the browser via HTML5 Canvas before uploading to Supabase Storage.
+- **4 Official Statuses**:
   1. `Menunggu Persetujuan`
-  2. `Sudah Diberikan di Sadasbor` (manual oleh Kepala Puskesmas di aplikasi Sadasbor)
-  3. `Ditolak` (wajib mencantumkan alasan penolakan)
-  4. `Dibatalkan` (dapat dibatalkan oleh pengaju sendiri)
-- **Pelacakan Pengajuan**: Perangkat pengguna menyimpan status pengajuan aktif. Setelah 12 jam sejak disetujui, memori pelacakan browser dibersihkan secara otomatis (*silent cleanup*) agar HP petugas bebas lag.
-- **Dukungan Bukti / Lampiran**: Kompresi otomatis gambar di sisi browser (*HTML5 Canvas client-side*) untuk menghemat kuota penyimpanan.
+  2. `Sudah Diberikan di Sadasbor`
+  3. `Ditolak` (requires a rejection reason)
+  4. `Dibatalkan` (can be cancelled by the submitter)
+- **Live Status Tracking & Cleanup**: Submitter devices track active submissions and automatically clear stale local records when deleted on the server or after the retention window expires.
 
-### 2. Pantauan Bencana Terpadu (Fitur 2 — Integrasi SIGAP)
-- Menampilkan data pemantauan kejadian bencana di wilayah kerja Kecamatan Cipatujah (13 desa).
-- Terintegrasi dengan sistem resmi **SIGAP Puskesmas Cipatujah**.
-- Dilengkapi mode simulasi data titik Cipatujah jika endpoint API belum dihubungkan.
-
-### 3. Portal Layanan Mandiri Petugas
-- Halaman satu pintu (`/layanan`) yang mengarahkan petugas ke berbagai aplikasi operasional (Dispensasi, SIGAP, e-KIR, SIMADU, dan Kinerja Puskesmas).
-
----
-
-## 🛠️ Stack Teknologi & Dependensi
-
-Proyek ini dibangun menggunakan arsitektur modern web application yang dirancang ringan, responsif untuk perangkat mobile petugas (*mobile-first*), mendukung mode luring (*offline-first*), serta memiliki visualisasi data interaktif:
-
-### 1. Dependensi Utama (Production Dependencies)
-- **[React 19](https://react.dev/) (`react`, `react-dom`)**: Fondasi antarmuka pengguna berbasis komponen modular, memanfaatkan React Hooks terbaru untuk manajemen status lokal dan reaktivitas data.
-- **[Recharts](https://recharts.org/) (`recharts`)**: Pustaka visualisasi grafik deklaratif berbasis SVG responsif. Digunakan pada Fase 2 untuk menampilkan grafik tren harian pengajuan dispensasi pegawai (stacked bar) dan tren sebaran kejadian bencana alam wilayah Cipatujah dengan toggle 7/30 hari serta kesimpulan otomatis.
-- **[React Router v7](https://reactrouter.com/) (`react-router-dom`)**: Manajemen routing aplikasi SPA (*Single Page Application*), dipadukan dengan *Route-level code splitting* (`React.lazy`) untuk memastikan ukuran bundle halaman awal tetap kecil dan cepat dimuat.
-- **[Supabase JS Client](https://supabase.com/docs/reference/javascript) (`@supabase/supabase-js`)**: Klien SDK resmi untuk komunikasi dengan database PostgreSQL Supabase, autentikasi berbasis Google OAuth & allowlist, penyimpanan bukti/lampiran (*Storage Bucket*), dan Row Level Security (RLS).
-- **[idb](https://github.com/jakearchibald/idb) (`idb`)**: Pembungkus (*wrapper*) Promise ringan untuk IndexedDB browser, menjamin pengisian formulir dispensasi tetap berjalan mulus tanpa koneksi internet (*offline draft storage*) dan otomatis tersinkron saat jaringan kembali pulih.
-- **[Tailwind CSS v4](https://tailwindcss.com/) (`@tailwindcss/vite`, `tailwindcss`)**: Mesin CSS utility-first generasi terbaru dengan kompilasi instan via Vite plugin untuk menghasilkan antarmuka bersih, konsisten, dan berkecepatan tinggi.
-- **[Lucide React](https://lucide.dev/) (`lucide-react`)**: Kumpulan ikon SVG modern dan konsisten untuk indikator visual status, filter, navigasi, dan tombol aksi.
-
-### 2. Dependensi Pengembangan (Development Tools & Tooling)
-- **[Vite 8](https://vitejs.dev/) (`vite`, `@vitejs/plugin-react`)**: Toolchain build dan bundler ultra-cepat dengan Hot Module Replacement (HMR) instan dan optimasi vendor chunking mandiri (`vendor-react`, `vendor-recharts`, `vendor-supabase`).
-- **[TypeScript 7](https://www.typescriptlang.org/) (`typescript`, `@types/react`, `@types/react-dom`, `@types/node`)**: Pengetikan statis ketat (*strict static typing*) untuk mencegah kesalahan logika saat kompilasi serta memastikan integritas struktur data dispensasi dan laporan bencana.
-- **[Oxlint](https://oxc.rs/docs/guide/usage/linter.html) (`oxlint`)**: Linter JavaScript/TypeScript berkecepatan tinggi berbasis Rust untuk menjaga kebersihan kode dan mendeteksi kode mati.
-- **[PostCSS Tooling](https://postcss.org/) (`postcss`, `autoprefixer`)**: Pemrosesan CSS dan penambahan vendor prefixing otomatis untuk kompatibilitas peramban mobile.
+### 3. Executive Dashboard (`/dashboard`)
+- **Lightweight Auth Gate (`DashboardAuthGate`)**: Verifies Supabase Auth session and RBAC permissions (`profiles`, `user_roles`, `role_permissions`) before lazy-loading the heavy dashboard bundle.
+- **Single-Sidebar Navigation**: Organized into `Utama` (`Ringkasan`), `Layanan Terintegrasi` (`Dispensasi`, `Bencana (SIGAP)`), `Laporan` (`Laporan Tren`, `Peta Terpadu`), and `Tautan Portal` (`Form Dispensasi`, `Portal SIGAP`).
+- **Dispensasi Calendar & Indonesian Holidays (`DispensasiCalendar`)**:
+  - Syncs Indonesian national holidays from public JSON APIs with `localStorage` caching.
+  - Marks Sundays and national holidays in red, and displays color-coded dots per dispensasi type across date ranges.
+  - Side-by-side 7:3 desktop layout showing the list of staff on dispensasi for the selected date.
+- **Disaster Monitoring (SIGAP) & Integrated Map (`CipatujahMapView`)**:
+  - Displays disaster reports synced via Supabase (`sigap-webhook` Edge Function) and interactive **Leaflet** maps across 15 Cipatujah villages with 1 km Haversine clustering.
 
 ---
 
-## ⚙️ Panduan Menjalankan Proyek di Lokal
+## Tech Stack
 
-### 1. Prasyarat
-- [Node.js](https://nodejs.org/) (versi LTS yang terpasang, misal v20+ atau v24+)
-- npm
+### Production Dependencies
+- **React 19** (`react`, `react-dom`) — Component-based UI with lazy route/component splitting.
+- **TypeScript** (`typescript`) — Static type checking across features, sync layers, and configs.
+- **React Router v7** (`react-router-dom`) — Client-side SPA routing.
+- **Supabase JS** (`@supabase/supabase-js`) — PostgreSQL database, Auth + RBAC, Storage, and Edge Functions (`supabase/functions/sigap-webhook`).
+- **IndexedDB (`idb`)** — Lightweight offline-first draft storage and sync queue.
+- **Leaflet & React Leaflet** (`leaflet`, `react-leaflet`) — Interactive multi-layer map for Cipatujah villages, disaster clusters, and field points.
+- **Tailwind CSS v4** (`@tailwindcss/vite`, `tailwindcss`) — Utility-first styling.
+- **Lucide React** (`lucide-react`) — Consistent SVG icons.
 
-### 2. Pemasangan Dependensi
-Pastikan berada di direktori proyek yang memiliki berkas `package.json`:
+### Development Tooling
+- **Vite 8** (`vite`, `@vitejs/plugin-react`) — Fast dev server, HMR, and production bundling.
+- **Oxlint** (`oxlint`) — Fast Rust-based linter.
+- **PostCSS & Autoprefixer** (`postcss`, `autoprefixer`) — CSS processing.
+
+---
+
+## Project Build & Development Steps
+
+### 1. Prerequisites
+- **Node.js** (LTS recommended, e.g. v20+ or v22+)
+- **npm**
+
+### 2. Install Dependencies
 ```bash
 npm install
 ```
 
-### 3. Konfigurasi Lingkungan (.env)
-Salin berkas `.env.example` menjadi `.env`:
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in your Supabase credentials:
 ```bash
 cp .env.example .env
 ```
-Isi variabel dengan kredensial Supabase Anda:
 ```env
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-VITE_SUPABASE_ANON_KEY=<anon-key-anda>
+VITE_SUPABASE_ANON_KEY=<your-anon-key>
 ```
+*(In local development without `.env`, `DashboardAuthGate` allows dev-mode preview; in production builds, Supabase configuration is required.)*
 
-### 4. Menjalankan Server Pengembangan
+### 4. Run the Development Server
 ```bash
 npm run dev
 ```
-Untuk menguji tampilan langsung dari perangkat HP di jaringan WiFi yang sama:
+To test on mobile devices over the same local network:
 ```bash
 npm run dev -- --host
 ```
 
-### 5. Build Produksi
+### 5. Typecheck & Lint
+Run static type checking and linting before committing:
+```bash
+npx tsc -p tsconfig.app.json --noEmit
+npm run lint
+```
+
+### 6. Build & Preview Production Bundle
 ```bash
 npm run build
+npm run preview
 ```
-*(Menghasilkan berkas teroptimasi di folder `dist/` dengan vendor chunking dan code splitting).*
+Production assets are generated in `dist/` with route-level code splitting (`PortalLayananPage`, `DashboardAuthGate`, `DashboardPage`, `DispensasiFormPage`, `CipatujahMapView`).
 
 ---
 
-## 📜 Lisensi & Hak Cipta
-Hak cipta proyek magang milik **UPTD Puskesmas Cipatujah, Kabupaten Tasikmalaya**.  
-Dikembangkan untuk kepentingan peningkatan mutu pelayanan kesehatan masyarakat.
+## License & Ownership
+
+Developed for **UPTD Puskesmas Cipatujah, Tasikmalaya Regency** to support internal operational monitoring and public health service delivery.
