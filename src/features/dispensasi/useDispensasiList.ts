@@ -15,6 +15,7 @@ export function useDispensasiList(enabled = true) {
   const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isArchiveLoaded, setIsArchiveLoaded] = useState(false);
   const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const [pendingDraftsCount, setPendingDraftsCount] = useState(0);
   const [lastSyncTime, setLastSyncTime] = useState<Date | null>(null);
@@ -28,7 +29,7 @@ export function useDispensasiList(enabled = true) {
     }
   }, []);
 
-  const fetchList = useCallback(async () => {
+  const fetchList = useCallback(async (withArchive = isArchiveLoaded) => {
     if (!enabled) {
       setIsLoading(false);
       return;
@@ -36,7 +37,7 @@ export function useDispensasiList(enabled = true) {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await fetchMergedDispensasiList();
+      const data = await fetchMergedDispensasiList({ includeArchive: withArchive });
       setItems(data);
       await checkPendingDrafts();
       if (isSupabaseConfigured && navigator.onLine) {
@@ -47,7 +48,12 @@ export function useDispensasiList(enabled = true) {
     } finally {
       setIsLoading(false);
     }
-  }, [checkPendingDrafts, enabled]);
+  }, [checkPendingDrafts, enabled, isArchiveLoaded]);
+
+  const loadFullArchive = useCallback(async () => {
+    setIsArchiveLoaded(true);
+    await fetchList(true);
+  }, [fetchList]);
 
   const triggerSync = useCallback(async () => {
     if (!enabled || !isSupabaseConfigured || !navigator.onLine) return;
@@ -108,12 +114,14 @@ export function useDispensasiList(enabled = true) {
     items,
     isLoading,
     isSyncing,
+    isArchiveLoaded,
     error,
     isOnline,
     isConfigured: isSupabaseConfigured,
     pendingDraftsCount,
     lastSyncTime,
-    refresh: fetchList,
+    refresh: () => fetchList(),
+    loadFullArchive,
     triggerSync,
     giveDecision,
     removeDispensasi,

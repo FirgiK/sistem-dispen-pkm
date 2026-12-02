@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -8,27 +8,28 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardCheck,
+  Download,
   ExternalLink,
-  FileText,
   LayoutDashboard,
   Loader2,
   LogOut,
   Map as MapIcon,
   Menu,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   RefreshCw,
+  Search,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   Button,
-  Card,
   Dialog,
   Footer,
   PuskesmasLogo,
-  Select,
   StatusBadge,
 } from '../../components';
 import { DISPENSASI_TYPES } from '../../config/dispensasi';
@@ -127,6 +128,63 @@ function toLocalDateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function escapeCsvCell(value: string | undefined | null): string {
+  const raw = value ?? '';
+  if (/[",\n\r]/.test(raw)) {
+    return `"${raw.replace(/"/g, '""')}"`;
+  }
+  return raw;
+}
+
+function exportDispensasiToCsv(rows: MergedDispensasiItem[], monthFilter: string): void {
+  const headers = [
+    'Nama Pengaju',
+    'Bagian / Job',
+    'Jenis Dispensasi',
+    'Sub-Jenis / Keterangan',
+    'Tanggal Mulai',
+    'Tanggal Selesai',
+    'Alasan',
+    'Status',
+    'Alasan Penolakan',
+    'Diajukan Pada',
+  ];
+
+  const csvLines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((item) => {
+      const subDetail = item.subJenisShift || item.keteranganIzinLainnya || '';
+      return [
+        item.namaPengaju,
+        item.jobBagian,
+        item.jenisDispensasi,
+        subDetail,
+        item.tanggalMulai,
+        item.tanggalSelesai,
+        item.alasan,
+        item.status,
+        item.alasanPenolakan || '',
+        item.createdAt,
+      ]
+        .map(escapeCsvCell)
+        .join(',');
+    }),
+  ];
+
+  const blob = new Blob([`\uFEFF${csvLines.join('\r\n')}`], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const suffix = monthFilter ? monthFilter : toLocalDateKey(new Date());
+  link.href = url;
+  link.download = `rekap-dispensasi-${suffix}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 function resolveRoleMeta(
   roles: string[],
   allowDevBypass: boolean,
@@ -199,12 +257,14 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
     items,
     isLoading,
     isSyncing,
+    isArchiveLoaded,
     error,
     isOnline,
     isConfigured,
     pendingDraftsCount,
     lastSyncTime,
     refresh,
+    loadFullArchive,
     triggerSync,
     giveDecision,
     removeDispensasi,
@@ -216,6 +276,22 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
 
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterJenis, setFilterJenis] = useState<string>('all');
+  const [filterMonth, setFilterMonth] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isFilterOpen, setIsFilterOpen] = useState<boolean>(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState<boolean>(false);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) return;
+    function handleClickOutside(event: MouseEvent) {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setIsMoreMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isMoreMenuOpen]);
 
   const [rejectingItem, setRejectingItem] = useState<MergedDispensasiItem | null>(null);
   const [approvingItem, setApprovingItem] = useState<MergedDispensasiItem | null>(null);
@@ -317,10 +393,37 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
 
   const activeBencanaCount = activeBencanaReports.length;
 
+  const monthOptions = useMemo(() => {
+    const keys = new Set<string>();
+    for (const item of items) {
+      if (item.tanggalMulai && /^\d{4}-\d{2}/.test(item.tanggalMulai)) {
+        keys.add(item.tanggalMulai.slice(0, 7));
+      }
+    }
+    const sorted = Array.from(keys).sort((a, b) => b.localeCompare(a));
+    return [
+      { value: 'all', label: 'Semua Bulan' },
+      ...sorted.map((ym) => {
+        const [y, m] = ym.split('-').map(Number);
+        const label = new Date(y, m - 1, 1).toLocaleDateString('id-ID', {
+          month: 'long',
+          year: 'numeric',
+        });
+        return { value: ym, label };
+      }),
+    ];
+  }, [items]);
+
   const filteredAndSortedItems = useMemo(() => {
+    const needle = searchQuery.trim().toLowerCase();
     const filtered = items.filter((item) => {
       if (filterStatus !== 'all' && item.status !== filterStatus) return false;
       if (filterJenis !== 'all' && item.jenisDispensasi !== filterJenis) return false;
+      if (filterMonth !== 'all' && item.tanggalMulai?.slice(0, 7) !== filterMonth) return false;
+      if (needle) {
+        const haystack = `${item.namaPengaju} ${item.jobBagian} ${item.alasan}`.toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
       return true;
     });
 
@@ -341,7 +444,7 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
       const timeB = new Date(b.tanggalMulai).getTime() || 0;
       return timeA - timeB;
     });
-  }, [items, filterStatus, filterJenis]);
+  }, [items, filterStatus, filterJenis, filterMonth, searchQuery]);
 
   const paginatedItems = useMemo(
     () => filteredAndSortedItems.slice(0, visibleDispensasiCount),
@@ -998,76 +1101,262 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
             <div className="space-y-5">
               <DispensasiCalendar items={items} />
                 <section className="space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      {statusChips.map((chip) => {
-                        const isActive = filterStatus === chip.value;
-                        return (
-                          <button
-                            key={chip.value}
-                            type="button"
-                            onClick={() => {
-                              setFilterStatus(chip.value);
-                              setVisibleDispensasiCount(PAGE_SIZE);
-                            }}
-                            className={`cursor-pointer inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                              isActive
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                            }`}
-                          >
-                            <span>{chip.label}</span>
-                            <span
-                              className={`font-mono text-[10px] tabular-nums px-1 rounded ${
-                                isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  {/* Toolbar Datar (nempel langsung di background, tanpa kartu pembungkus) */}
+                  <div className="space-y-3">
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-200 pb-2.5">
+                      {/* Tab Status Berangka (satu baris scroll horizontal di mobile) */}
+                      <div
+                        role="tablist"
+                        aria-label="Filter status dispensasi"
+                        className="flex items-center gap-4 sm:gap-5 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                      >
+                        {statusChips.map((chip) => {
+                          const isActive = filterStatus === chip.value;
+                          return (
+                            <button
+                              key={chip.value}
+                              type="button"
+                              role="tab"
+                              aria-selected={isActive}
+                              onClick={() => {
+                                setFilterStatus(chip.value);
+                                setVisibleDispensasiCount(PAGE_SIZE);
+                              }}
+                              className={`cursor-pointer shrink-0 inline-flex items-center gap-1.5 border-b-2 pb-2 -mb-[11px] text-xs transition-colors ${
+                                isActive
+                                  ? 'border-slate-900 font-semibold text-slate-900'
+                                  : 'border-transparent font-medium text-slate-500 hover:text-slate-800'
                               }`}
                             >
-                              {chip.count}
-                            </span>
+                              <span>{chip.label}</span>
+                              <span
+                                className={`font-mono text-[11px] tabular-nums ${
+                                  isActive ? 'text-slate-900' : 'text-slate-400'
+                                }`}
+                              >
+                                {chip.count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Kanan: Search + Tombol Filter + Tombol ··· */}
+                      <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                        <div className="relative flex-1 lg:w-64 xl:w-72">
+                          <Search
+                            className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                            strokeWidth={1.75}
+                          />
+                          <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => {
+                              setSearchQuery(e.target.value);
+                              setVisibleDispensasiCount(PAGE_SIZE);
+                            }}
+                            placeholder="Cari nama pengaju, bagian, atau alasan…"
+                            className="h-9 w-full rounded-md border border-slate-300 bg-white pl-8 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none"
+                          />
+                          {searchQuery && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSearchQuery('');
+                                setVisibleDispensasiCount(PAGE_SIZE);
+                              }}
+                              aria-label="Hapus pencarian"
+                              className="cursor-pointer absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                            >
+                              <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setIsFilterOpen((prev) => !prev)}
+                          aria-expanded={isFilterOpen}
+                          className={`cursor-pointer h-9 shrink-0 inline-flex items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
+                            isFilterOpen || filterMonth !== 'all' || filterJenis !== 'all'
+                              ? 'border-slate-900 bg-slate-900 text-white'
+                              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          <span>Filter</span>
+                          {(filterMonth !== 'all' || filterJenis !== 'all') && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                          )}
+                        </button>
+
+                        <div className="relative shrink-0" ref={moreMenuRef}>
+                          <button
+                            type="button"
+                            onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+                            aria-expanded={isMoreMenuOpen}
+                            aria-label="Menu aksi lainnya"
+                            className="cursor-pointer h-9 w-9 inline-flex items-center justify-center rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
+                          >
+                            <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
                           </button>
-                        );
-                      })}
+
+                          {isMoreMenuOpen && (
+                            <div
+                              role="menu"
+                              className="absolute right-0 mt-1.5 w-48 rounded-md border border-slate-200 bg-white py-1 shadow-lg z-20 text-xs"
+                            >
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={filteredAndSortedItems.length === 0}
+                                onClick={() => {
+                                  exportDispensasiToCsv(
+                                    filteredAndSortedItems,
+                                    filterMonth === 'all' ? '' : filterMonth,
+                                  );
+                                  setIsMoreMenuOpen(false);
+                                }}
+                                className="cursor-pointer w-full flex items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <Download className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.75} />
+                                <span>Export CSV</span>
+                              </button>
+
+                              {!isArchiveLoaded && isConfigured && isOnline && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  disabled={isLoading}
+                                  onClick={() => {
+                                    loadFullArchive();
+                                    setIsMoreMenuOpen(false);
+                                  }}
+                                  className="cursor-pointer w-full flex items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                                >
+                                  <ClipboardCheck className="h-3.5 w-3.5 text-slate-500" strokeWidth={1.75} />
+                                  <span>Muat Arsip Lama</span>
+                                </button>
+                              )}
+
+                              {isConfigured && isOnline && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  disabled={isSyncing}
+                                  onClick={() => {
+                                    triggerSync();
+                                    setIsMoreMenuOpen(false);
+                                  }}
+                                  className="cursor-pointer w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <RefreshCw
+                                      className={`h-3.5 w-3.5 text-slate-500 ${isSyncing ? 'animate-spin' : ''}`}
+                                      strokeWidth={1.75}
+                                    />
+                                    <span>Sinkronkan</span>
+                                  </span>
+                                  {pendingDraftsCount > 0 && (
+                                    <span className="font-mono text-[10px] rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800">
+                                      {pendingDraftsCount}
+                                    </span>
+                                  )}
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                disabled={isLoading || isSyncing}
+                                onClick={() => {
+                                  refresh();
+                                  setIsMoreMenuOpen(false);
+                                }}
+                                className="cursor-pointer w-full flex items-center gap-2 px-3 py-2 text-left text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                              >
+                                <RefreshCw
+                                  className={`h-3.5 w-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                                  strokeWidth={1.75}
+                                />
+                                <span>Muat Ulang</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="w-48">
-                        <Select
-                          label=""
-                          options={jenisOptions}
-                          value={filterJenis}
-                          onChange={(e) => {
-                            setFilterJenis(e.target.value);
-                            setVisibleDispensasiCount(PAGE_SIZE);
-                          }}
-                        />
+                    {/* Panel Filter Berlabel (pola GOV.UK) */}
+                    {isFilterOpen && (
+                      <div className="flex flex-wrap items-end gap-4 pb-1">
+                        <div className="flex flex-col gap-1 min-w-[170px]">
+                          <label
+                            htmlFor="filter-bulan-dispensasi"
+                            className="text-xs font-medium text-slate-700"
+                          >
+                            Bulan
+                          </label>
+                          <select
+                            id="filter-bulan-dispensasi"
+                            value={filterMonth}
+                            onChange={(e) => {
+                              setFilterMonth(e.target.value);
+                              setVisibleDispensasiCount(PAGE_SIZE);
+                            }}
+                            className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-800 focus:border-slate-500 focus:outline-none"
+                          >
+                            {monthOptions.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex flex-col gap-1 min-w-[200px]">
+                          <label
+                            htmlFor="filter-jenis-dispensasi"
+                            className="text-xs font-medium text-slate-700"
+                          >
+                            Jenis Dispensasi
+                          </label>
+                          <select
+                            id="filter-jenis-dispensasi"
+                            value={filterJenis}
+                            onChange={(e) => {
+                              setFilterJenis(e.target.value);
+                              setVisibleDispensasiCount(PAGE_SIZE);
+                            }}
+                            className="h-9 rounded-md border border-slate-300 bg-white px-3 text-xs text-slate-800 focus:border-slate-500 focus:outline-none"
+                          >
+                            {jenisOptions.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {(filterMonth !== 'all' || filterJenis !== 'all') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFilterMonth('all');
+                              setFilterJenis('all');
+                              setVisibleDispensasiCount(PAGE_SIZE);
+                            }}
+                            className="cursor-pointer h-9 px-2 text-xs font-medium text-slate-600 underline hover:text-slate-900"
+                          >
+                            Reset filter
+                          </button>
+                        )}
                       </div>
-                      {isConfigured && isOnline && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          loading={isSyncing}
-                          onClick={triggerSync}
-                        >
-                          Sinkronkan
-                        </Button>
-                      )}
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={refresh}
-                        disabled={isLoading || isSyncing}
-                        title="Muat ulang data"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`}
-                          strokeWidth={1.75}
-                        />
-                      </Button>
-                    </div>
+                    )}
                   </div>
 
                   {isLoading && (
-                    <div className="rounded-lg border border-slate-200 bg-white py-10 text-center text-xs text-slate-500">
+                    <div className="rounded-lg border border-slate-200 bg-white py-8 text-center text-xs text-slate-500">
                       Memuat daftar pengajuan dispensasi...
                     </div>
                   )}
@@ -1079,110 +1368,133 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
                     </div>
                   )}
 
+                  {/* Empty State: satu baris di dalam kartu daftar */}
                   {!isLoading && !error && filteredAndSortedItems.length === 0 && (
-                    <Card>
-                      <div className="flex flex-col items-center justify-center py-8 text-center">
-                        <FileText className="h-7 w-7 text-slate-400" strokeWidth={1.5} />
-                        <p className="mt-2.5 text-sm font-medium text-slate-800">
-                          {items.length === 0
-                            ? 'Belum ada pengajuan dispensasi'
-                            : 'Tidak ada pengajuan sesuai filter'}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500 max-w-md">
-                          {items.length === 0
-                            ? 'Pengajuan yang dikirim petugas melalui tautan formulir akan tampil di sini.'
-                            : 'Ubah pilihan status atau jenis dispensasi untuk melihat data lain.'}
-                        </p>
-                      </div>
-                    </Card>
+                    <div className="rounded-lg border border-slate-200 bg-white px-4 py-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-600">
+                        {items.length === 0
+                          ? 'Belum ada pengajuan dispensasi'
+                          : 'Tidak ada pengajuan sesuai filter'}
+                      </span>
+                      {items.length === 0 ? (
+                        <Link
+                          to="/dispensasi"
+                          className="font-medium text-slate-900 underline hover:text-slate-700"
+                        >
+                          Bagikan tautan formulir
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFilterStatus('all');
+                            setFilterJenis('all');
+                            setFilterMonth('all');
+                            setSearchQuery('');
+                            setVisibleDispensasiCount(PAGE_SIZE);
+                          }}
+                          className="cursor-pointer font-medium text-slate-900 underline hover:text-slate-700"
+                        >
+                          Reset semua filter
+                        </button>
+                      )}
+                    </div>
                   )}
 
+                  {/* Kartu Daftar Pengajuan */}
                   {!isLoading && !error && paginatedItems.length > 0 && (
-                    <div className="space-y-2">
-                      {paginatedItems.map((item) => {
-                        const isPending = item.status === DISPENSASI_STATUS.MENUNGGU_PERSETUJUAN;
-                        const isExpanded = expandedIds.has(item.id);
+                    <div className="space-y-3">
+                      <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-200 overflow-hidden">
+                        {paginatedItems.map((item) => {
+                          const isPending = item.status === DISPENSASI_STATUS.MENUNGGU_PERSETUJUAN;
+                          const isExpanded = expandedIds.has(item.id);
 
-                        return (
-                          <Card key={item.id} noPadding={true}>
-                            <div
-                              onClick={() => toggleExpand(item.id)}
-                              className="cursor-pointer p-3.5 sm:p-4 hover:bg-slate-50/70 transition-colors"
-                            >
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="min-w-0 space-y-1">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-semibold text-sm text-slate-900">
-                                      {item.namaPengaju}
-                                    </span>
-                                    <span className="text-xs text-slate-500">
-                                      {item.jobBagian}
-                                    </span>
-                                    <span className="font-mono text-[10px] uppercase px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 text-slate-600">
-                                      {item.source}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2 flex-wrap text-xs text-slate-600">
-                                    <span className="font-medium text-slate-800">
-                                      {item.jenisDispensasi}
-                                      {item.subJenisShift ? ` (${item.subJenisShift})` : ''}
-                                    </span>
-                                    <span className="text-slate-300">•</span>
-                                    <span className="font-mono text-[11px] tabular-nums">
-                                      {formatDate(item.tanggalMulai)} – {formatDate(item.tanggalSelesai)}
-                                    </span>
-                                    <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
-                                      {isExpanded ? (
-                                        <>
-                                          <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                          <span>Tutup</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                          <span>Detail</span>
-                                        </>
-                                      )}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                <div
-                                  className="flex items-center gap-2 shrink-0"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <StatusBadge status={item.status} />
-                                  {isPending && canDecideDispensasi && (
-                                    <div className="flex items-center gap-1.5">
-                                      <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        onClick={() => setRejectingItem(item)}
-                                        className="border-red-300 text-red-700 hover:bg-red-50"
-                                      >
-                                        Tolak
-                                      </Button>
-                                      <Button
-                                        variant="primary"
-                                        size="sm"
-                                        onClick={() => setApprovingItem(item)}
-                                        className="bg-emerald-700 hover:bg-emerald-800 text-white"
-                                      >
-                                        Terima
-                                      </Button>
+                          return (
+                            <div key={item.id}>
+                              <div
+                                onClick={() => toggleExpand(item.id)}
+                                className="cursor-pointer px-4 py-3 hover:bg-slate-50/70 transition-colors"
+                              >
+                                {/* Mobile (< sm): Baris 1 nama + status, Baris 2 bagian · jenis · mulai */}
+                                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                                  <div className="min-w-0">
+                                    <div className="flex items-center justify-between gap-2 sm:justify-start">
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="font-semibold text-sm text-slate-900 truncate">
+                                          {item.namaPengaju}
+                                        </span>
+                                        <span className="hidden sm:inline text-xs text-slate-500">
+                                          {item.jobBagian}
+                                        </span>
+                                        <span className="hidden sm:inline text-xs text-slate-700">
+                                          {item.jenisDispensasi}
+                                          {item.subJenisShift ? ` (${item.subJenisShift})` : ''}
+                                        </span>
+                                      </div>
+                                      <div className="sm:hidden shrink-0" onClick={(e) => e.stopPropagation()}>
+                                        <StatusBadge status={item.status} />
+                                      </div>
                                     </div>
-                                  )}
+
+                                    <p className="sm:hidden text-xs text-slate-500 mt-0.5 truncate">
+                                      {item.jobBagian} · {item.jenisDispensasi} · Mulai {formatDate(item.tanggalMulai)}
+                                    </p>
+                                  </div>
+
+                                  <div
+                                    className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <span className="hidden sm:inline font-mono text-[11px] text-slate-500 tabular-nums">
+                                      Mulai {formatDate(item.tanggalMulai)}
+                                    </span>
+                                    <div className="hidden sm:block">
+                                      <StatusBadge status={item.status} />
+                                    </div>
+                                    {isPending && canDecideDispensasi && (
+                                      <div className="flex items-center gap-1.5 pt-1 sm:pt-0">
+                                        <Button
+                                          variant="secondary"
+                                          size="sm"
+                                          onClick={() => setRejectingItem(item)}
+                                          className="border-red-300 text-red-700 hover:bg-red-50"
+                                        >
+                                          Tolak
+                                        </Button>
+                                        <Button
+                                          variant="primary"
+                                          size="sm"
+                                          onClick={() => setApprovingItem(item)}
+                                          className="bg-emerald-700 hover:bg-emerald-800 text-white"
+                                        >
+                                          Terima
+                                        </Button>
+                                      </div>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleExpand(item.id)}
+                                      aria-label={isExpanded ? 'Tutup detail' : 'Lihat detail'}
+                                      className="cursor-pointer ml-auto sm:ml-0 inline-flex items-center text-slate-400 hover:text-slate-700"
+                                    >
+                                      {isExpanded ? (
+                                        <ChevronUp className="h-4 w-4" strokeWidth={1.75} />
+                                      ) : (
+                                        <ChevronDown className="h-4 w-4" strokeWidth={1.75} />
+                                      )}
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
 
-                            {isExpanded && renderExpandedDetail(item)}
-                          </Card>
-                        );
-                      })}
+                              {isExpanded && renderExpandedDetail(item)}
+                            </div>
+                          );
+                        })}
+                      </div>
 
                       {filteredAndSortedItems.length > paginatedItems.length && (
-                        <div className="pt-2 flex items-center justify-center">
+                        <div className="pt-1 flex items-center justify-center">
                           <Button
                             variant="secondary"
                             size="sm"

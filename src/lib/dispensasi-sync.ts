@@ -103,21 +103,50 @@ export async function syncPendingDrafts(): Promise<{ synced: number; failed: num
   return { synced, failed };
 }
 
+export interface FetchDispensasiOptions {
+  includeArchive?: boolean;
+}
+
+function getRecentCutoffDateKey(daysBack = 90): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysBack);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 /**
  * Mengambil daftar pengajuan gabungan (Supabase + draft lokal IndexedDB).
- * Selalu diurutkan berdasarkan tanggalMulai terdekat (paling mendesak).
+ * Secara default hanya mengambil antrean menunggu + riwayat 90 hari terakhir (maks 500 baris)
+ * agar query tetap ringan dalam jangka panjang; gunakan includeArchive untuk memuat arsip lama.
  */
-export async function fetchMergedDispensasiList(): Promise<MergedDispensasiItem[]> {
+export async function fetchMergedDispensasiList(
+  options?: FetchDispensasiOptions,
+): Promise<MergedDispensasiItem[]> {
   const localDrafts = await getAllDispensasiDrafts();
   const resultMap = new Map<string, MergedDispensasiItem>();
 
   // 1. Jika Supabase terkonfigurasi dan online, ambil dari server
   if (isSupabaseConfigured && supabase && navigator.onLine) {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('dispensasi')
         .select('*')
         .order('tanggal_mulai', { ascending: true });
+
+      if (!options?.includeArchive) {
+        const cutoffKey = getRecentCutoffDateKey(90);
+        query = query
+          .or(
+            `status.eq.${DISPENSASI_STATUS.MENUNGGU_PERSETUJUAN},tanggal_mulai.gte.${cutoffKey}`,
+          )
+          .limit(500);
+      } else {
+        query = query.limit(2000);
+      }
+
+      const { data, error } = await query;
 
       if (!error && data) {
         for (const row of data) {
