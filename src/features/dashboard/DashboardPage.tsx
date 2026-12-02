@@ -48,6 +48,45 @@ const CipatujahMapView = lazy(() => import('../peta/CipatujahMapView'));
 type SideMenuSection = 'dashboard' | 'dispensasi' | 'bencana' | 'tren' | 'peta';
 type SidebarGroup = 'utama' | 'layanan' | 'laporan';
 
+const VALID_NAV_SECTIONS: ReadonlySet<SideMenuSection> = new Set([
+  'dashboard',
+  'dispensasi',
+  'bencana',
+  'tren',
+  'peta',
+]);
+const ACTIVE_NAV_STORAGE_KEY = 'dashboard_active_nav';
+
+function getInitialActiveNav(canReadPeta: boolean): SideMenuSection {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('menu') as SideMenuSection | null;
+    if (fromUrl && VALID_NAV_SECTIONS.has(fromUrl)) {
+      if (fromUrl === 'peta' && !canReadPeta) return 'dashboard';
+      return fromUrl;
+    }
+    const fromStorage = window.localStorage.getItem(ACTIVE_NAV_STORAGE_KEY) as SideMenuSection | null;
+    if (fromStorage && VALID_NAV_SECTIONS.has(fromStorage)) {
+      if (fromStorage === 'peta' && !canReadPeta) return 'dashboard';
+      return fromStorage;
+    }
+  } catch {
+    // Abaikan jika storage/URL tidak tersedia
+  }
+  return 'dashboard';
+}
+
+function persistActiveNav(section: SideMenuSection) {
+  try {
+    window.localStorage.setItem(ACTIVE_NAV_STORAGE_KEY, section);
+    const url = new URL(window.location.href);
+    url.searchParams.set('menu', section);
+    window.history.replaceState(window.history.state, '', url.toString());
+  } catch {
+    // Abaikan jika storage/history tidak tersedia
+  }
+}
+
 const PAGE_SIZE = 10;
 
 function formatDate(dateStr: string): string {
@@ -148,10 +187,13 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
   const canDecideDispensasi = allowDevBypass || (isAuthEnabled && hasPermission('dispensasi:decide'));
   const canReadPeta = allowDevBypass || (isAuthEnabled && hasPermission('peta:read'));
 
-  const [activeNav, setActiveNav] = useState<SideMenuSection>('dashboard');
+  const [activeNav, setActiveNav] = useState<SideMenuSection>(() =>
+    getInitialActiveNav(canReadPeta),
+  );
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [visibleDispensasiCount, setVisibleDispensasiCount] = useState(PAGE_SIZE);
+  const [expandedBencanaId, setExpandedBencanaId] = useState<string | null>(null);
 
   const {
     items,
@@ -170,7 +212,6 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
 
   const {
     items: sigapReports,
-    isConfigured: isSigapConfigured,
   } = useSigapBencanaList(true);
 
   const [filterStatus, setFilterStatus] = useState<string>('all');
@@ -199,6 +240,7 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
 
   function handleSelectNav(section: SideMenuSection) {
     setActiveNav(section);
+    persistActiveNav(section);
     setIsMobileMenuOpen(false);
   }
 
@@ -208,6 +250,7 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
       return;
     }
     setActiveNav('dashboard');
+    persistActiveNav('dashboard');
     setIsMobileMenuOpen(false);
     window.requestAnimationFrame(() => {
       const el = document.getElementById('perlu-keputusan-hari-ini');
@@ -269,9 +312,8 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
   );
 
   const activeBencanaReports = useMemo(() => {
-    if (!isSigapConfigured) return [];
     return sigapReports.filter((r) => r.status !== 'Selesai' && r.status !== 'Ditolak');
-  }, [sigapReports, isSigapConfigured]);
+  }, [sigapReports]);
 
   const activeBencanaCount = activeBencanaReports.length;
 
@@ -488,7 +530,7 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
               type="button"
               onClick={() => setIsMobileMenuOpen((prev) => !prev)}
               className="cursor-pointer lg:hidden rounded-md border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-50 shrink-0"
-              aria-label="Buka menu navigasi"
+              aria-label="Menu"
             >
               <Menu className="h-4 w-4" strokeWidth={1.75} />
             </button>
@@ -597,36 +639,36 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
             {/* Header Drawer Khusus Mobile */}
             <div className="flex lg:hidden items-center justify-between border-b border-slate-200 pb-2.5">
               <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-600">
-                Menu Dashboard
+                Menu
               </span>
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="cursor-pointer rounded-md border border-slate-200 p-1 text-slate-600 hover:bg-slate-50"
-                aria-label="Tutup menu navigasi"
+                aria-label="Menu"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
             </div>
 
-            {/* Tombol Tutup / Buka Menu di ATAS Sidebar Desktop */}
+            {/* Tombol Buka / Lipat Menu di ATAS Sidebar Desktop */}
             <button
               type="button"
               onClick={() => setIsSidebarCollapsed((prev) => !prev)}
               className="hidden lg:flex cursor-pointer items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-              title={isSidebarCollapsed ? 'Perlebar menu' : 'Tutup menu'}
+              title="Menu"
             >
               {isSidebarCollapsed ? (
                 <PanelLeftOpen className="h-4 w-4 mx-auto" strokeWidth={1.75} />
               ) : (
                 <>
-                  <span>Tutup Menu</span>
+                  <span>Menu</span>
                   <PanelLeftClose className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 </>
               )}
             </button>
 
-            <nav className="space-y-4" aria-label="Menu Dashboard">
+            <nav className="space-y-4" aria-label="Menu">
               {sidebarGroups.map((group) => {
                 const groupItems = navItems.filter((item) => item.group === group.id);
                 if (groupItems.length === 0) return null;
@@ -726,7 +768,6 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
                 pendingCount={allPendingItems.length}
                 todayDispenCount={todayDispenCount}
                 isLoading={isLoading}
-                isSigapConfigured={isSigapConfigured}
                 activeBencanaCount={activeBencanaCount}
                 totalBencanaCount={sigapReports.length}
                 todayLabel={todayFormatted}
@@ -745,14 +786,11 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
                         <div>
                           <p className="font-mono text-[11px] uppercase tracking-wider text-slate-500">
-                            Antrean Mendesak (Hari Ini &amp; Besok)
+                            Antrean Mendesak
                           </p>
                           <h1 className="text-base sm:text-lg font-semibold text-slate-900">
                             Perlu Keputusan Hari Ini
                           </h1>
-                          <p className="text-xs text-slate-500">
-                            Pengajuan menunggu dengan tanggal mulai hari ini, besok, atau yang sudah lewat.
-                          </p>
                         </div>
                         <span className="font-mono text-xs font-semibold rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-amber-800 self-start sm:self-center tabular-nums">
                           {isLoading ? 'MEMUAT...' : `${urgentPendingQueue.length} MENDESAK`}
@@ -869,64 +907,68 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
                   <section className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                       <div className="flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-red-600" strokeWidth={1.75} />
-                        <div>
-                          <h2 className="text-sm font-bold text-slate-900">
-                            Pantauan Bencana Aktif (SIGAP)
-                          </h2>
-                          <p className="text-xs text-slate-500">
-                            Ringkasan laporan kebencanaan terbaru sebelum melihat visual lengkap atau peta terpadu.
-                          </p>
-                        </div>
+                        <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" strokeWidth={1.75} />
+                        <h2 className="text-sm font-bold text-slate-900">
+                          Pantauan Bencana Aktif (SIGAP)
+                        </h2>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleSelectNav('bencana')}
-                          className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          Lihat Bencana
-                        </button>
-                        {canReadPeta && (
-                          <button
-                            type="button"
-                            onClick={() => handleSelectNav('peta')}
-                            className="cursor-pointer rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
-                          >
-                            Peta Terpadu
-                          </button>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectNav('bencana')}
+                        className="cursor-pointer rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        Lihat Semua Laporan
+                      </button>
                     </div>
 
-                    {!isSigapConfigured ? (
-                      <p className="text-xs text-slate-500">
-                        Integrasi API SIGAP belum dikonfigurasi (`VITE_SIGAP_API_URL`).
-                      </p>
-                    ) : activeBencanaReports.length === 0 ? (
+                    {activeBencanaReports.length === 0 ? (
                       <p className="text-xs text-slate-500">
                         Tidak ada laporan bencana aktif saat ini.
                       </p>
                     ) : (
                       <div className="divide-y divide-slate-200 rounded-md border border-slate-200">
-                        {activeBencanaReports.slice(0, 3).map((report) => (
-                          <div
-                            key={report.id}
-                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 text-xs"
-                          >
-                            <div className="min-w-0">
-                              <p className="font-semibold text-slate-900 truncate">
-                                {report.jenis_bencana} — {report.lokasi || 'Cipatujah'}
-                              </p>
-                              <p className="text-[11px] text-slate-500 truncate">
-                                {report.deskripsi || 'Laporan aktif dari portal SIGAP'}
-                              </p>
+                        {activeBencanaReports.slice(0, 3).map((report) => {
+                          const isExpanded = expandedBencanaId === report.id;
+                          return (
+                            <div key={report.id} className="text-xs">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedBencanaId((prev) =>
+                                    prev === report.id ? null : report.id,
+                                  )
+                                }
+                                className="w-full cursor-pointer text-left p-2.5 hover:bg-slate-50 transition-colors"
+                                aria-expanded={isExpanded}
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                                  <span className="font-semibold text-slate-900">
+                                    {report.jenis_bencana} — {report.desa || 'Cipatujah'}
+                                  </span>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <StatusBadge status={report.status} />
+                                    <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                                      {formatDate(report.waktu_kejadian)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </button>
+                              {isExpanded && (
+                                <div className="border-t border-slate-100 bg-slate-50 px-2.5 py-2 text-[11px] text-slate-600 space-y-0.5">
+                                  <p>
+                                    <span className="font-medium text-slate-700">Detail lokasi:</span>{' '}
+                                    {report.lokasi_detail || report.lokasi || 'Cipatujah'}
+                                  </p>
+                                  {report.latitude !== null && report.longitude !== null && (
+                                    <p className="font-mono text-slate-500">
+                                      Koordinat: {report.latitude}, {report.longitude}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                            <span className="shrink-0 self-start sm:self-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-red-700">
-                              {report.status}
-                            </span>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </section>
@@ -940,7 +982,6 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
             <TrendSection
               dispensasiItems={items}
               sigapReports={sigapReports}
-              isSigapConfigured={isSigapConfigured}
             />
           )}
 
@@ -1172,10 +1213,7 @@ export default function DashboardPage({ auth }: DashboardPageProps) {
                 </div>
               }
             >
-              <CipatujahMapView
-                sigapReports={sigapReports}
-                isSigapConfigured={isSigapConfigured}
-              />
+              <CipatujahMapView sigapReports={sigapReports} />
             </Suspense>
           )}
         </main>

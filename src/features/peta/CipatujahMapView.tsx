@@ -34,7 +34,6 @@ import { useTitikLapangan } from "./useTitikLapangan";
 
 interface CipatujahMapViewProps {
   sigapReports: SigapBencanaReport[];
-  isSigapConfigured: boolean;
 }
 
 interface MapControllerProps {
@@ -68,7 +67,6 @@ function MapController({ selectedVillage, onZoomChange }: MapControllerProps) {
 
 export default function CipatujahMapView({
   sigapReports,
-  isSigapConfigured,
 }: CipatujahMapViewProps) {
   const {
     points: fieldPoints,
@@ -100,7 +98,7 @@ export default function CipatujahMapView({
   // Hitung jumlah titik per lapisan
   const layerCounts = useMemo(() => {
     const counts: Record<MapLayerId, number> = {
-      bencana: isSigapConfigured ? sigapReports.length : 0,
+      bencana: sigapReports.length,
       penyakit_menular: 0,
       posyandu_kia: 0,
       imunisasi: 0,
@@ -117,13 +115,13 @@ export default function CipatujahMapView({
       }
     }
     return counts;
-  }, [fieldPoints, isSigapConfigured, sigapReports.length]);
+  }, [fieldPoints, sigapReports.length]);
 
   // Klaster titik bencana dengan Haversine 1 km
   const disasterClusters = useMemo(() => {
-    if (!activeLayers.has("bencana") || !isSigapConfigured) return [];
+    if (!activeLayers.has("bencana")) return [];
     return clusterDisasterPoints(sigapReports, zoomLevel, 1000);
-  }, [activeLayers, isSigapConfigured, sigapReports, zoomLevel]);
+  }, [activeLayers, sigapReports, zoomLevel]);
 
   // Klaster 8 lapisan titik lapangan dengan Haversine 1 km
   const visibleFieldClusters = useMemo(() => {
@@ -138,9 +136,9 @@ export default function CipatujahMapView({
     if (!selectedVillage) return { disasters: [], fieldItems: [] };
     const needle = selectedVillage.name.toLowerCase();
 
-    const disasters = isSigapConfigured
-      ? sigapReports.filter((r) => r.lokasi.toLowerCase().includes(needle))
-      : [];
+    const disasters = sigapReports.filter((r) =>
+      r.lokasi.toLowerCase().includes(needle),
+    );
 
     const fieldItems = fieldPoints.filter(
       (pt) =>
@@ -150,7 +148,6 @@ export default function CipatujahMapView({
     return { disasters, fieldItems };
   }, [
     selectedVillage,
-    isSigapConfigured,
     sigapReports,
     fieldPoints,
     activeLayers,
@@ -242,15 +239,6 @@ export default function CipatujahMapView({
 
         {/* Peringatan Kejujuran Data */}
         <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-          {!isSigapConfigured && activeLayers.has("bencana") && (
-            <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">
-              <AlertCircle
-                className="h-3.5 w-3.5 shrink-0"
-                strokeWidth={1.75}
-              />
-              Lapisan Bencana: API SIGAP belum terhubung (0 titik).
-            </span>
-          )}
           {!isSupabaseConfigured ? (
             <span className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-slate-700">
               <AlertCircle

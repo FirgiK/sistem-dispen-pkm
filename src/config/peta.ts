@@ -17,8 +17,8 @@ export const MAP_LAYERS: MapLayerConfig[] = [
     label: "Bencana (Integrasi SIGAP)",
     shortLabel: "Bencana",
     description:
-      "Titik kejadian bencana dari API SIGAP dengan klastering radius 1 km.",
-    source: "API SIGAP",
+      "Titik kejadian bencana dari Supabase (laporan_bencana) dengan klastering radius 1 km.",
+    source: "Supabase: laporan_bencana",
     color: "#D97706",
   },
   {

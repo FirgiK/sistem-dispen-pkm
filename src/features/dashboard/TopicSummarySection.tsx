@@ -66,7 +66,6 @@ interface TopicSummarySectionProps {
   pendingCount: number;
   todayDispenCount: number;
   isLoading?: boolean;
-  isSigapConfigured: boolean;
   activeBencanaCount: number;
   totalBencanaCount: number;
   todayLabel: string;
@@ -78,7 +77,6 @@ export default function TopicSummarySection({
   pendingCount,
   todayDispenCount,
   isLoading = false,
-  isSigapConfigured,
   activeBencanaCount,
   totalBencanaCount,
   todayLabel,
@@ -121,17 +119,17 @@ export default function TopicSummarySection({
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <SummaryMetricCard
             title="Bencana Aktif"
-            value={isSigapConfigured ? activeBencanaCount : 0}
-            unit={isSigapConfigured ? 'berjalan' : 'belum aktif'}
+            value={activeBencanaCount}
+            unit="berjalan"
             dateLabel={todayLabel}
-            statusTone={isSigapConfigured && activeBencanaCount > 0 ? 'danger' : 'neutral'}
+            statusTone={activeBencanaCount > 0 ? 'danger' : 'neutral'}
             onDetailClick={() => onNavigateSection('bencana')}
             detailLabel="Pantau"
           />
           <SummaryMetricCard
             title="Total Laporan SIGAP"
-            value={isSigapConfigured ? totalBencanaCount : 0}
-            unit={isSigapConfigured ? 'di peta' : 'tanpa data'}
+            value={totalBencanaCount}
+            unit="laporan"
             dateLabel={todayLabel}
             onDetailClick={() => onNavigateSection('peta')}
             detailLabel="Peta terpadu"

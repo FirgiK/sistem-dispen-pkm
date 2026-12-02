@@ -26,6 +26,10 @@ dist-ssr
 *.sw?
 
 # Agent instructions & skills (local only)
+.agent/
 .agents/
+.gemini/
+.skills/
 AGENTS.md
 GEMINI.md
+skills-lock.json
